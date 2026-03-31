@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}QPSS{% endblock %} — Quantum-Proof Systems Scanner</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+                    colors: {
+                        dark: { 950: '#0a0a0f', 900: '#111118', 850: '#16161f', 800: '#1c1c28', 700: '#2a2a3a', 600: '#3a3a4e' },
+                        accent: { cyan: '#06b6d4', blue: '#3b82f6', violet: '#8b5cf6' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: #0a0a0f;
+            color: #e2e8f0;
+        }
+
+        /* Glassmorphism nav */
+        .glass-nav {
+            background: rgba(17, 17, 24, 0.82);
+            backdrop-filter: blur(20px) saturate(1.5);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        /* Gradient accents */
+        .gradient-text {
+            background: linear-gradient(135deg, #06b6d4, #3b82f6, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .gradient-border {
+            border-image: linear-gradient(135deg, #06b6d4, #3b82f6, #8b5cf6) 1;
+        }
+
+        .gradient-btn {
+            background: linear-gradient(135deg, #06b6d4, #3b82f6);
+            transition: all 0.3s;
+        }
+
+        .gradient-btn:hover {
+            background: linear-gradient(135deg, #0891b2, #2563eb);
+            transform: translateY(-1px);
+            box-shadow: 0 8px 25px rgba(6, 182, 212, 0.25);
+        }
+
+        /* PQC Status Colors */
+        .pqc-safe {
+            border-left: 4px solid #10b981;
+        }
+
+        .pqc-transitional {
+            border-left: 4px solid #f59e0b;
+        }
+
+        .pqc-deprecated {
+            border-left: 4px solid #f97316;
+        }
+
+        .pqc-unsafe {
+            border-left: 4px solid #ef4444;
+        }
+
+        .pqc-unknown {
+            border-left: 4px solid #6b7280;
+        }
+
+        .error-card {
+            border-left: 4px solid #ef4444;
+        }
+
+        .cat-safe {
+            color: #34d399;
+        }
+
+        .cat-transitional {
+            color: #fbbf24;
+        }
+
+        .cat-deprecated {
+            color: #fb923c;
+        }
+
+        .cat-unsafe {
+            color: #f87171;
+        }
+
+        .cat-unknown {
+            color: #9ca3af;
+        }
+
+        /* Dark cards */
+        .dark-card {
+            background: #111118;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 16px;
+            transition: all 0.3s;
+        }
+
+        .dark-card:hover {
+            border-color: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Console */
+        .log-line {
+            font-family: 'JetBrains Mono', 'Menlo', 'Consolas', monospace;
+            font-size: 12px;
+        }
+
+        .log-info {
+            color: #60a5fa;
+        }
+
+        .log-ok {
+            color: #34d399;
+        }
+
+        .log-warn {
+            color: #fbbf24;
+        }
+
+        .log-err {
+            color: #f87171;
+        }
+
+        .log-header {
+            color: #c084fc;
+        }
+
+        /* Grade badges */
+        .grade-badge {
+            width: 96px;
+            height: 96px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 52px;
+            font-weight: 900;
+            color: white;
+            font-family: 'Inter', sans-serif;
+            position: relative;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+            user-select: none;
+        }
+
+        .grade-badge::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            background: inherit;
+            opacity: 0.3;
+            filter: blur(12px);
+            z-index: -1;
+        }
+
+        .grade-a {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+
+        .grade-b {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+        }
+
+        .grade-c {
+            background: linear-gradient(135deg, #f97316, #ea580c);
+        }
+
+        .grade-d {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+        }
+
+        .grade-f {
+            background: linear-gradient(135deg, #991b1b, #7f1d1d);
+        }
+
+        /* Bar chart */
+        .chart-bar {
+            height: 22px;
+            border-radius: 6px;
+            transition: width 0.8s ease;
+        }
+
+        .chart-bar-green {
+            background: linear-gradient(90deg, #10b981, #34d399);
+        }
+
+        .chart-bar-amber {
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+        }
+
+        .chart-bar-red {
+            background: linear-gradient(90deg, #ef4444, #f87171);
+        }
+
+        /* Collapsible sections */
+        .section-card {
+            background: #111118;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .section-header {
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.2s;
+        }
+
+        .section-header:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .section-body.collapsed {
+            display: none;
+        }
+
+        .toggle-icon {
+            transition: transform 0.2s;
+        }
+
+        .toggle-icon.open {
+            transform: rotate(90deg);
+        }
+
+        /* Tags */
+        .tag {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+        }
+
+        .tag-safe {
+            background: rgba(16, 185, 129, 0.15);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .tag-transitional {
+            background: rgba(245, 158, 11, 0.15);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+
+        .tag-deprecated {
+            background: rgba(249, 115, 22, 0.15);
+            color: #fb923c;
+            border: 1px solid rgba(249, 115, 22, 0.2);
+        }
+
+        .tag-unsafe {
+            background: rgba(239, 68, 68, 0.15);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .tag-unknown {
+            background: rgba(107, 114, 128, 0.15);
+            color: #9ca3af;
+            border: 1px solid rgba(107, 114, 128, 0.2);
+        }
+
+        /* Toast */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            background: #1c1c28;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 16px 20px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            animation: toastIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            max-width: 420px;
+            border-left: 4px solid #10b981;
+        }
+
+        .toast-error {
+            border-left-color: #ef4444;
+        }
+
+        @keyframes toastIn {
+            from {
+                transform: translateX(120%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* Stat tables */
+        .stat-table {
+            width: 100%;
+            font-size: 13px;
+        }
+
+        .stat-table td {
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .stat-table td:first-child {
+            color: #9ca3af;
+            width: 220px;
+            font-weight: 500;
+        }
+
+        .stat-table td:last-child {
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', Menlo, monospace;
+        }
+
+        /* Nav link active */
+        .nav-link {
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #9ca3af;
+            transition: all 0.2s;
+        }
+
+        .nav-link:hover {
+            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .nav-link.active {
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.15), rgba(59, 130, 246, 0.15));
+            color: #67e8f9;
+            border: 1px solid rgba(6, 182, 212, 0.2);
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #2a2a3a;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3a3a4e;
+        }
+
+        /* Animations */
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fadeUp {
+            animation: fadeUp 0.5s ease forwards;
+        }
+
+        @keyframes pulse-glow {
+
+            0%,
+            100% {
+                box-shadow: 0 0 15px rgba(6, 182, 212, 0.3);
+            }
+
+            50% {
+                box-shadow: 0 0 25px rgba(6, 182, 212, 0.5);
+            }
+        }
+
+        .scanning-pulse {
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+
+<body class="min-h-screen">
+    <!-- Navigation -->
+    <nav class="glass-nav sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <a href="/" class="flex items-center gap-3">
+                        <div
+                            class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center">
+                            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                            </svg>
+                        </div>
+                        <span class="text-xl font-bold gradient-text">QPSS</span>
+                    </a>
+                    <div class="hidden sm:ml-8 sm:flex sm:items-center sm:gap-1">
+                        {% set nav_items = [
+                        ('/', 'Scanner', 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z'),
+                        ('/jobs', 'Jobs', 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'),
+                        ('/research', 'Deep Research', 'M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0
+                        00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0
+                        00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2
+                        0 009 10.172V5L8 4z'),
+                        ('/dependencies', 'Dependencies', 'M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8
+                        4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4'),
+                        ('/history', 'History', 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'),
+                        ] %}
+                        {% for url, label, icon in nav_items %}
+                        <a href="{{ url }}"
+                            class="nav-link {% if active_tab == url %}active{% endif %} flex items-center gap-2 relative">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ icon }}" />
+                            </svg>
+                            {{ label }}
+                            {% if label == 'Jobs' %}
+                            <span id="job-badge"
+                                class="hidden absolute top-0.5 -right-1 w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                            {% endif %}
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    {% if current_user %}
+                    <div class="flex items-center gap-3">
+                        {% if current_user.role == 'admin' %}
+                        <a href="/register" class="nav-link text-xs flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                            </svg>
+                            Add User
+                        </a>
+                        {% endif %}
+                        <div
+                            class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.06]">
+                            <div
+                                class="w-7 h-7 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-xs font-bold text-white">
+                                {{ current_user.user[0] | upper }}</div>
+                            <span class="text-sm text-gray-300">{{ current_user.user }}</span>
+                            <span
+                                class="px-2 py-0.5 text-[10px] rounded-full font-semibold {% if current_user.role == 'admin' %}bg-violet-500/20 text-violet-300 border border-violet-500/30{% elif current_user.role == 'operator' %}bg-cyan-500/20 text-cyan-300 border border-cyan-500/30{% else %}bg-gray-500/20 text-gray-400 border border-gray-500/30{% endif %}">{{
+                                current_user.role }}</span>
+                        </div>
+                        <a href="/logout" class="text-sm text-gray-500 hover:text-red-400 transition-colors px-2 py-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                            </svg>
+                        </a>
+                    </div>
+                    {% endif %}
+                    <!-- Mobile menu button -->
+                    <button onclick="document.getElementById('mobile-menu').classList.toggle('hidden')"
+                        class="sm:hidden text-gray-400 hover:text-white p-2">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <!-- Mobile menu -->
+            <div id="mobile-menu" class="hidden sm:hidden pb-4 space-y-1">
+                {% for url, label, icon in nav_items %}
+                <a href="{{ url }}" class="block nav-link {% if active_tab == url %}active{% endif %}">{{
+                    label }}</a>
+                {% endfor %}
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/[0.04] mt-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <p class="text-center text-sm text-gray-600">QPSS — Quantum-Proof Systems Scanner &copy; 2026</p>
+        </div>
+    </footer>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Notification SSE + Toast System -->
+    <script>
+        const ROOT_PATH = '';
+
+        function requestNotificationPermission() {
+            if (!("Notification" in window)) return;
+            if (Notification.permission === "default") {
+                Notification.requestPermission();
+            }
+        }
+
+        function showOSNotification(title, body, url) {
+            if (!("Notification" in window) || Notification.permission !== "granted") return;
+            try {
+                const notification = new Notification(title, {
+                    body: body,
+                    icon: '/static/img/favicon.ico' // Dynamic fallback if exists
+                });
+                notification.onclick = () => {
+                    window.focus();
+                    if (url) window.location.href = url;
+                };
+            } catch (e) { console.error("OS Notification Error:", e); }
+        }
+
+        function showToast(message, link, isError) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast' + (isError ? ' toast-error' : '');
+
+            // Prefix link if exists
+            const fullLink = link ? (link.startsWith('/') ? link : link) : null;
+
+            let linkHtml = '';
+            if (fullLink) {
+                // Determine if it's a detail link or an attach UI link
+                let linkText = fullLink.includes('attach=') ? 'Open UI →' : 'View Details →';
+                linkHtml = `<a href="${fullLink}" class="text-xs text-cyan-400 hover:text-cyan-300 mt-1 inline-block font-bold">${linkText}</a>`;
+            }
+
+            toast.innerHTML = `
+                <svg class="w-5 h-5 ${isError ? 'text-red-400' : 'text-emerald-400'} flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${isError ? 'M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z' : 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'}"/>
+                </svg>
+                <div class="flex-1">
+                    <p class="text-sm text-gray-200">${message}</p>
+                    ${linkHtml}
+                </div>
+                <button onclick="this.parentElement.remove()" class="text-gray-500 hover:text-gray-300 text-lg leading-none">&times;</button>
+            `;
+            container.appendChild(toast);
+
+            // Trigger OS Notification if not an error and permission is granted
+            if (!isError) {
+                showOSNotification('QPSS Update', message, fullLink);
+            }
+
+            setTimeout(() => { if (toast.parentElement) toast.remove(); }, 10000);
+        }
+        window.showToast = showToast;
+
+        // Auto-request permission on first click
+        window.addEventListener('click', requestNotificationPermission, { once: true });
+
+        {% if current_user %}
+        // Notification SSE
+        let notifSource;
+        function connectNotifications() {
+            notifSource = new EventSource('/api/notifications/stream');
+            notifSource.onmessage = function (event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.type === 'deep_complete') {
+                        showToast(`Deep analysis complete: ${data.endpoint}`, data.url || `/scan/${data.endpoint}`);
+                    } else if (data.type === 'scan_complete') {
+                        showToast(`Scan complete: ${data.target || data.endpoint || data.scan_id}`, data.url || null);
+                    } else if (data.type === 'subnet_complete') {
+                        showToast(`Subnet run ${data.status === 'stopped' ? 'stopped' : 'complete'}: ${data.network}`, data.url || null, data.status === 'stopped');
+                    } else if (data.type === 'research_complete') {
+                        showToast(`Research mission ${data.status === 'stopped' ? 'stopped' : 'complete'}: ${data.domain}`, data.url || null, data.status === 'stopped');
+                    }
+                } catch (e) { }
+            };
+            notifSource.onerror = function () {
+                notifSource.close();
+                setTimeout(connectNotifications, 5000);
+            };
+        }
+        connectNotifications();
+
+        let knownActiveScans = new Set();
+        let pollInterval;
+
+        async function updateJobBadge() {
+            if (document.hidden) return;
+
+            try {
+                const r = await fetch('/api/jobs');
+                if (r.status === 401) {
+                    if (pollInterval) clearInterval(pollInterval);
+                    if (notifSource) notifSource.close();
+                    return;
+                }
+                const d = await r.json();
+                const badge = document.getElementById('job-badge');
+
+                const currentActive = new Set();
+
+                if (d.active_scans && d.active_scans.length > 0) {
+                    if (badge) badge.classList.remove('hidden');
+                    d.active_scans.forEach(s => currentActive.add(s.id));
+                } else if (badge) {
+                    badge.classList.add('hidden');
+                }
+
+                // Check for scans that have completed since last poll
+                if (knownActiveScans.size > 0) {
+                    for (let id of knownActiveScans) {
+                        if (!currentActive.has(id)) {
+                            // Scan completion toasts come from the notification SSE stream.
+                        }
+                    }
+                }
+                knownActiveScans = currentActive;
+            } catch (e) { }
+        }
+        pollInterval = setInterval(updateJobBadge, 5000);
+        updateJobBadge();
+        {% endif %}
+    </script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+
+</html>

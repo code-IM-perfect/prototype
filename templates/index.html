@@ -1,0 +1,546 @@
+{% extends "base.html" %}
+{% block title %}Scanner{% endblock %}
+
+{% block extra_head %}
+<style>
+    .input-dark {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: #e2e8f0;
+        transition: all 0.2s;
+    }
+
+    .input-dark:focus {
+        border-color: rgba(6, 182, 212, 0.5);
+        box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.1);
+        outline: none;
+    }
+
+    .input-dark::placeholder {
+        color: #4a5568;
+    }
+
+    .scan-btn-pulse {
+        animation: pulse-glow 2s ease-in-out infinite;
+    }
+
+    .result-card {
+        animation: fadeUp 0.4s ease forwards;
+    }
+
+    @keyframes shimmer {
+        0% {
+            background-position: -200% 0;
+        }
+
+        100% {
+            background-position: 200% 0;
+        }
+    }
+
+    .shimmer {
+        background: linear-gradient(90deg, transparent 0%, rgba(6, 182, 212, 0.08) 50%, transparent 100%);
+        background-size: 200% 100%;
+        animation: shimmer 2s infinite;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Scan Form Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <!-- Main scan form -->
+        <div class="lg:col-span-3 dark-card p-6">
+            <div class="flex items-center gap-3 mb-5">
+                <div
+                    class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 flex items-center justify-center border border-cyan-500/20">
+                    <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="text-lg font-bold text-white">Scan Endpoints</h2>
+                    <p class="text-xs text-gray-500">Analyze cryptographic posture of TLS/SSH services</p>
+                </div>
+            </div>
+            <form id="scan-form">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-400 mb-2">Target Hostnames / IPs <span
+                            class="text-gray-600">(one per line)</span></label>
+                    <textarea id="endpoints-input" rows="4"
+                        class="input-dark w-full rounded-xl p-3.5 font-mono text-sm resize-none"
+                        placeholder="cloudflare.com&#10;162.55.222.69&#10;mail.example.com:587">{{ endpoints_input if endpoints_input else '' }}</textarea>
+                </div>
+                <div class="mb-5 flex flex-wrap items-center gap-5">
+                    <label class="relative inline-flex items-center cursor-pointer group">
+                        <input type="checkbox" id="nmap-toggle" class="sr-only peer">
+                        <div
+                            class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:bg-cyan-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-gray-400 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full peer-checked:after:bg-white">
+                        </div>
+                        <span class="ml-2 text-sm text-gray-400 group-hover:text-gray-300">Nmap discovery <span
+                                class="text-gray-600 text-xs">(slow)</span></span>
+                    </label>
+                    <label class="relative inline-flex items-center cursor-pointer group">
+                        <input type="checkbox" id="detailed-toggle" class="sr-only peer">
+                        <div
+                            class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:bg-violet-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-gray-400 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full peer-checked:after:bg-white">
+                        </div>
+                        <span class="ml-2 text-sm text-gray-400 group-hover:text-gray-300">Deep analyze <span
+                                class="text-gray-600 text-xs">(+testssl)</span></span>
+                    </label>
+                    <label class="relative inline-flex items-center cursor-pointer group">
+                        <input type="checkbox" id="research-toggle" class="sr-only peer">
+                        <div
+                            class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-gray-400 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full peer-checked:after:bg-white">
+                        </div>
+                        <span class="ml-2 text-sm text-gray-400 group-hover:text-gray-300">Recursive Research <span
+                                class="text-gray-600 text-xs">(Spider)</span></span>
+                    </label>
+                </div>
+                <div class="flex gap-3">
+                    <button type="submit" id="scan-btn"
+                        class="gradient-btn text-white px-6 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <span id="scan-btn-text">Scan</span>
+                    </button>
+                    <button type="button" id="stop-btn" onclick="stopScan()"
+                        class="hidden bg-red-600/80 text-white px-5 py-2.5 rounded-xl hover:bg-red-600 transition font-semibold text-sm">Stop</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Network Discovery -->
+        <div class="lg:col-span-2 dark-card p-6">
+            <div class="flex items-center gap-3 mb-5">
+                <div
+                    class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500/20 to-purple-600/20 flex items-center justify-center border border-violet-500/20">
+                    <svg class="w-5 h-5 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="text-lg font-bold text-white">Network Discovery</h2>
+                    <p class="text-xs text-gray-500">Discover via subnet scan</p>
+                </div>
+            </div>
+            <form id="subnet-form">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-400 mb-2">Network Subnet (CIDR)</label>
+                    <input type="text" id="network-input" class="input-dark w-full rounded-xl p-3.5 font-mono text-sm"
+                        placeholder="192.168.1.0/24">
+                    <p class="text-xs text-gray-600 mt-2">Discovers open ports via Nmap, groups results under one subnet run, and preserves endpoint detail pages.</p>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-400 mb-2">Port Mode</label>
+                    <select id="subnet-port-mode" class="input-dark w-full rounded-xl p-3.5 text-sm">
+                        <option value="common">Most Common Ports</option>
+                        <option value="custom">Custom Port List</option>
+                        <option value="all">All Ports</option>
+                    </select>
+                </div>
+                <div class="mb-4 hidden" id="custom-ports-wrap">
+                    <label class="block text-sm font-medium text-gray-400 mb-2">Custom Ports</label>
+                    <input type="text" id="custom-ports-input" class="input-dark w-full rounded-xl p-3.5 font-mono text-sm"
+                        placeholder="80,443,8443,10000-10100">
+                </div>
+                <div id="subnet-warning" class="mb-4 hidden text-xs text-amber-300 bg-amber-500/5 border border-amber-500/15 rounded-xl p-3">
+                    Full-port subnet enumeration is expensive. Use `All Ports` only on small ranges.
+                </div>
+                <button type="submit" id="subnet-btn"
+                    class="w-full bg-gradient-to-r from-violet-500/80 to-purple-600/80 text-white px-5 py-2.5 rounded-xl hover:from-violet-600 hover:to-purple-700 transition font-semibold text-sm flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    Launch Subnet Run
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<!-- Progress -->
+<div id="progress-section" class="hidden dark-card p-5">
+    <div class="flex justify-between items-center mb-3">
+        <span id="progress-text" class="text-sm font-medium text-gray-300">Scanning...</span>
+        <span id="progress-pct" class="text-sm font-mono text-cyan-400">0%</span>
+    </div>
+    <div class="w-full bg-gray-800 rounded-full h-2">
+        <div id="progress-bar"
+            class="h-2 rounded-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-300"
+            style="width: 0%"></div>
+    </div>
+</div>
+
+<!-- Console -->
+<div id="console-section" class="hidden">
+    <div class="flex justify-between items-center mb-3">
+        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-2">
+            <div class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></div>
+            Console
+        </h3>
+        <button onclick="document.getElementById('scan-console').innerHTML=''"
+            class="text-xs px-2.5 py-1 bg-white/5 text-gray-500 rounded-lg hover:bg-white/10 transition">Clear</button>
+    </div>
+    <div id="scan-console"
+        style="max-height:280px;overflow-y:auto;background:#0a0a10;border:1px solid rgba(255,255,255,0.04);color:#94a3b8;font-family:'JetBrains Mono',Menlo,monospace;font-size:12px;border-radius:12px;padding:14px;line-height:1.6">
+    </div>
+</div>
+
+<!-- Results -->
+<div id="results-section">
+    {% if results %}
+    <section>
+        <h2 class="text-xl font-bold mb-6 text-white flex items-center gap-3">
+            <div class="w-1 h-6 rounded-full bg-gradient-to-b from-cyan-400 to-blue-500"></div>
+            Scan Report
+        </h2>
+        <div class="space-y-4" id="results-container">
+            {% for res in results %}
+            <div
+                class="dark-card p-6 border-l-4 {% if res.status == 'error' %}error-card{% elif res.is_pqc_ready %}pqc-safe{% elif res.cbom and res.cbom.pqc_readiness_score is defined and res.cbom.pqc_readiness_score >= 60 %}pqc-transitional{% elif res.cbom and res.cbom.pqc_readiness_score is defined and res.cbom.pqc_readiness_score >= 20 %}pqc-deprecated{% else %}pqc-unsafe{% endif %} result-card">
+
+                {% if res.status == 'error' or not res.cbom %}
+                <!-- Error Result Branch -->
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h3 class="text-lg font-bold text-red-400">Scan Error: {{ res.endpoint }}</h3>
+                        <p class="text-sm text-gray-500 mt-1">{{ res.message or "An error occurred during scanning." }}
+                        </p>
+                    </div>
+                </div>
+                {% else %}
+                <!-- Success Result Branch -->
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-white">
+                            <a href="/scan/{{ res.cbom.endpoint }}" class="hover:text-cyan-400 transition">{{
+                                res.cbom.endpoint }}</a>
+                        </h3>
+                        <div class="flex items-center gap-2 mt-2 flex-wrap">
+                            <span
+                                class="tag {% if res.is_pqc_ready %}tag-safe{% elif res.cbom.pqc_readiness_score >= 60 %}tag-transitional{% elif res.cbom.pqc_readiness_score >= 20 %}tag-deprecated{% else %}tag-unsafe{% endif %}">{{
+                                res.label }}</span>
+                            <span class="text-xs font-mono text-gray-500 bg-white/5 px-2 py-0.5 rounded">{{
+                                res.cbom.protocol }}</span>
+                            <span class="text-xs font-mono text-gray-500 bg-white/5 px-2 py-0.5 rounded">Score: {{
+                                res.cbom.pqc_readiness_score }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="bg-white/[0.02] border border-white/[0.04] p-4 rounded-xl">
+                        <h4 class="font-semibold text-xs text-gray-500 mb-3 uppercase tracking-wider">CBOM</h4>
+                        <ul class="text-sm space-y-2.5">
+                            <li class="flex justify-between"><span class="text-gray-500">TLS</span><span
+                                    class="font-mono text-gray-300">{{ res.cbom.tls_version }}</span></li>
+                            <li class="flex justify-between"><span class="text-gray-500">Cipher</span><span
+                                    class="font-mono text-gray-300 truncate ml-2 text-right max-w-[200px]">{{
+                                    res.cbom.cipher_suite }}</span></li>
+                            <li class="flex justify-between"><span class="text-gray-500">KEX</span><span
+                                    class="font-mono text-gray-300">{{ res.cbom.negotiated_group }}</span></li>
+                            <li class="flex justify-between"><span class="text-gray-500">Sig</span><span
+                                    class="font-mono text-gray-300">{{ res.cbom.signature_algorithm }}</span></li>
+                        </ul>
+                    </div>
+                    <div>
+                        {% if not res.is_pqc_ready %}
+                        <h4 class="font-semibold text-xs text-red-400 mb-2 uppercase tracking-wider">HNDL Risk
+                            Factors</h4>
+                        {% for reason in res.reasons %}
+                        <p class="text-sm text-gray-400 bg-red-500/5 border border-red-500/10 p-2.5 rounded-lg mb-1.5">
+                            {{ reason }}</p>
+                        {% endfor %}
+                        {% else %}
+                        <div
+                            class="h-full flex items-center justify-center p-4 bg-emerald-500/5 border border-emerald-500/10 rounded-xl">
+                            <div class="text-center">
+                                <svg class="w-8 h-8 text-emerald-400 mx-auto mb-2" fill="none" stroke="currentColor"
+                                    viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                                </svg>
+                                <h4 class="font-bold text-emerald-400 text-sm">Quantum-Safe</h4>
+                                <p class="text-xs text-emerald-500/70">Protected against HNDL attacks</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-white/[0.04] flex gap-2 flex-wrap">
+                    <a href="/scan/{{ res.cbom.endpoint }}"
+                        class="text-xs px-3 py-1.5 bg-cyan-500/10 text-cyan-400 rounded-lg border border-cyan-500/20 hover:bg-cyan-500/20 transition font-medium">View
+                        Detail</a>
+                    <a href="/api/cbom/{{ res.cbom.endpoint }}?download=true"
+                        class="text-xs px-3 py-1.5 bg-blue-500/10 text-blue-400 rounded-lg border border-blue-500/20 hover:bg-blue-500/20 transition">SRS
+                        CBOM</a>
+                    <a href="/api/cyclonedx/{{ res.cbom.endpoint }}?download=true"
+                        class="text-xs px-3 py-1.5 bg-violet-500/10 text-violet-400 rounded-lg border border-violet-500/20 hover:bg-violet-500/20 transition">CycloneDX
+                        1.7</a>
+                    <a href="/api/cbom/{{ res.cbom.endpoint }}" target="_blank"
+                        class="text-xs px-3 py-1.5 bg-white/5 text-gray-400 rounded-lg border border-white/[0.06] hover:bg-white/10 transition">JSON</a>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+</div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let currentScanId = null;
+    let evtSource = null;
+    let currentTarget = '';
+
+    document.getElementById('subnet-port-mode').addEventListener('change', function () {
+        const customWrap = document.getElementById('custom-ports-wrap');
+        const warning = document.getElementById('subnet-warning');
+        customWrap.classList.toggle('hidden', this.value !== 'custom');
+        warning.classList.toggle('hidden', this.value !== 'all');
+    });
+
+    document.getElementById('subnet-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const network = document.getElementById('network-input').value.trim();
+        const portMode = document.getElementById('subnet-port-mode').value;
+        const customPorts = document.getElementById('custom-ports-input').value.trim();
+        if (!network) return;
+
+        const btn = document.getElementById('subnet-btn');
+        btn.disabled = true;
+        btn.innerHTML = 'Launching...';
+
+        const formData = new FormData();
+        formData.append('network', network);
+        formData.append('port_mode', portMode);
+        if (portMode === 'custom' && customPorts) {
+            formData.append('custom_ports', customPorts);
+        }
+
+        try {
+            const res = await fetch('/api/subnet/start', { method: 'POST', body: formData });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || 'Failed to start subnet run');
+            }
+            window.location.href = `/subnets/${data.run_id}`;
+        } catch (e) {
+            if (window.showToast) window.showToast('Subnet run failed to start', String(e), 'error');
+            btn.disabled = false;
+            btn.innerHTML = 'Launch Subnet Run';
+        }
+    });
+
+    document.getElementById('scan-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const targets = document.getElementById('endpoints-input').value.trim();
+        if (!targets) return;
+        const lines = targets.split('\n').map(l => l.trim()).filter(l => l);
+        startScan(lines);
+    });
+
+    async function startScan(lines, attachScanId = null) {
+        const btn = document.getElementById('scan-btn');
+        btn.disabled = true;
+        btn.classList.add('scan-btn-pulse');
+        document.getElementById('scan-btn-text').textContent = attachScanId ? 'Attaching...' : 'Scanning...';
+        document.getElementById('stop-btn').classList.remove('hidden');
+        document.getElementById('console-section').classList.remove('hidden');
+        document.getElementById('results-section').innerHTML = '<h2 class="text-xl font-bold mb-4 text-white flex items-center gap-3"><div class="w-1 h-6 rounded-full bg-gradient-to-b from-cyan-400 to-blue-500"></div>Live Results</h2><div class="space-y-4" id="results-container"></div>';
+
+        if (document.getElementById('research-toggle').checked) {
+            // Redirect to research page for the first target
+            const domain = lines[0];
+            const formData = new FormData();
+            formData.append('domain', domain);
+            formData.append('depth', 1); // Default
+            formData.append('scope', 'domain');
+
+            const resp = await fetch('/api/research/start', { method: 'POST', body: formData });
+            const data = await resp.json();
+            if (data.mission_id) {
+                window.location.href = `/research?mission_id=${data.mission_id}`;
+                return;
+            }
+        }
+
+        if (attachScanId) {
+            document.getElementById('scan-console').innerHTML = '';
+        }
+
+        let currentIdx = 0;
+
+        async function scanNext() {
+            if (currentIdx >= lines.length) { finishScan(); return; }
+            const target = lines[currentIdx]; currentTarget = target; currentIdx++;
+
+            if (evtSource) evtSource.close();
+
+            try {
+                if (attachScanId) {
+                    logLine(`\n=== Attaching to ${target} ===`, 'header');
+                    currentScanId = attachScanId;
+                } else {
+                    logLine(`\n=== Scanning ${target} ===`, 'header');
+                    const useNmap = document.getElementById('nmap-toggle').checked;
+                    const useDetailed = document.getElementById('detailed-toggle').checked;
+
+                    const formData = new FormData();
+                    formData.append('target', target);
+                    if (useNmap) formData.append('nmap', 'true');
+                    if (useDetailed) formData.append('detailed', 'true');
+
+                    const res = await fetch('/api/scan/start', { method: 'POST', body: formData });
+                    const startData = await res.json();
+                    currentScanId = startData.scan_id;
+
+                    if (window.showToast) window.showToast(`Background job started for ${target}`, 'info');
+                }
+
+                evtSource = new EventSource('/api/scan/stream/' + currentScanId);
+                evtSource.onmessage = function (event) { handleScanEvent(JSON.parse(event.data), target, scanNext); };
+                evtSource.onerror = function () {
+                    console.log("Stream error or end for " + target);
+                    evtSource.close();
+                };
+            } catch (e) {
+                logLine(`Error starting job: ${e}`, 'err');
+                scanNext();
+            }
+        }
+        await scanNext();
+    }
+
+    function handleScanEvent(msg, target, onDone) {
+        switch (msg.type) {
+            case 'init': currentScanId = msg.data.scan_id; logLine(`Scan ID: ${msg.data.scan_id}`, 'info'); break;
+            case 'log': logLine(msg.data, 'info'); break;
+            case 'progress': updateProgress(msg.data.percent, msg.data.text); break;
+            case 'result': addResultCard(msg.data, currentTarget); break;
+            case 'total_ports': logLine(`Total ports: ${msg.data}`, 'info'); break;
+            case 'summary': logLine(`Summary: ${msg.data.scanned} scanned, ${msg.data.safe} safe, ${msg.data.vulnerable} vulnerable`, msg.data.safe > 0 ? 'ok' : 'warn'); break;
+            case 'report_ready': showReportDownload(msg.data.scan_id, msg.data.sections); break;
+            case 'done': if (evtSource) evtSource.close(); onDone(); break;
+            case 'error': logLine(`Error: ${msg.data}`, 'err'); break;
+        }
+    }
+
+    function addResultCard(r, target) {
+        const container = document.getElementById('results-container');
+        const safe = r.quantum_safe === true;
+        const vuln = r.status === 'scanned' && !safe;
+        const borderClass = safe ? 'pqc-safe' : (vuln ? 'pqc-unsafe' : 'error-card');
+        const label = r.label || (r.status === 'scanned' ? (safe ? 'Quantum-Safe' : 'Vulnerable') : r.status);
+        const ep = `${r.host || target}:${r.port}`;
+
+        let tagClass = safe ? 'tag-safe' : (vuln ? 'tag-unsafe' : 'tag-unknown');
+        let html = `<div class="dark-card p-5 border-l-4 ${borderClass} result-card">
+        <div class="flex justify-between items-start">
+            <div>
+                <h3 class="text-lg font-bold text-white"><a href="/scan/${ep}" class="hover:text-cyan-400 transition">${escHtml(ep)}</a> <span class="text-sm text-gray-600">(${escHtml(r.service || '')})</span></h3>
+                <div class="flex gap-2 mt-2 flex-wrap">
+                    <span class="tag ${tagClass}">${label}</span>
+                    <span class="text-xs font-mono text-gray-500 bg-white/5 px-2 py-0.5 rounded">${escHtml(r.protocol || '')}</span>
+                    ${r.pqc_readiness_score !== undefined ? `<span class="text-xs font-mono text-gray-500 bg-white/5 px-2 py-0.5 rounded">Score: ${r.pqc_readiness_score}</span>` : ''}
+                    ${r.key_exchange_group ? `<span class="text-xs font-mono text-cyan-400/70 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">KEX: ${escHtml(r.key_exchange_group)}</span>` : ''}
+                </div>
+            </div>
+            <span class="text-xs text-gray-600 font-mono">Port ${r.port}</span>
+        </div>`;
+        if (r.status === 'scanned') {
+            html += `<div class="mt-3 grid grid-cols-2 gap-3 text-sm">
+            <div class="bg-white/[0.02] border border-white/[0.04] p-3 rounded-lg"><span class="text-gray-500">Cipher:</span> <span class="font-mono text-gray-300">${escHtml(r.cipher_suite || 'N/A')}</span></div>
+            <div class="bg-white/[0.02] border border-white/[0.04] p-3 rounded-lg"><span class="text-gray-500">KEX:</span> <span class="font-mono text-gray-300">${escHtml(r.key_exchange_group || 'N/A')}</span></div>
+            <div class="bg-white/[0.02] border border-white/[0.04] p-3 rounded-lg"><span class="text-gray-500">TLS:</span> <span class="font-mono text-gray-300">${escHtml(r.tls_version || 'N/A')}</span></div>
+            <div class="bg-white/[0.02] border border-white/[0.04] p-3 rounded-lg"><span class="text-gray-500">Sig:</span> <span class="font-mono text-gray-300">${escHtml(r.sig_algorithm || 'N/A')}</span></div>
+        </div>`;
+            html += `<div class="mt-3 flex gap-2 flex-wrap">
+            <a href="/scan/${ep}" class="text-xs px-3 py-1.5 bg-cyan-500/10 text-cyan-400 rounded-lg border border-cyan-500/20 hover:bg-cyan-500/20 transition font-medium">View Detail</a>
+            <a href="/api/cbom/${ep}?download=true" class="text-xs px-3 py-1.5 bg-blue-500/10 text-blue-400 rounded-lg border border-blue-500/20 hover:bg-blue-500/20 transition">SRS CBOM</a>
+            <a href="/api/cyclonedx/${ep}?download=true" class="text-xs px-3 py-1.5 bg-violet-500/10 text-violet-400 rounded-lg border border-violet-500/20 hover:bg-violet-500/20 transition">CycloneDX</a>
+        </div>`;
+        }
+        html += '</div>';
+        container.insertAdjacentHTML('beforeend', html);
+    }
+
+    function updateProgress(pct, text) {
+        document.getElementById('progress-bar').style.width = pct + '%';
+        document.getElementById('progress-pct').textContent = pct + '%';
+        document.getElementById('progress-text').textContent = text;
+    }
+
+    function logLine(text, level) {
+        const c = document.getElementById('scan-console');
+        c.innerHTML += `<div class="log-line log-${level || 'info'}">${escHtml(text)}</div>`;
+        c.scrollTop = c.scrollHeight;
+    }
+
+    function escHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+    function stopScan() {
+        if (currentScanId) fetch('/api/scan/stop', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'scan_id=' + currentScanId });
+        if (evtSource) evtSource.close();
+        finishScan();
+    }
+
+    function finishScan() {
+        const btn = document.getElementById('scan-btn');
+        btn.disabled = false;
+        btn.classList.remove('scan-btn-pulse');
+        document.getElementById('scan-btn-text').textContent = 'Scan';
+        document.getElementById('stop-btn').classList.add('hidden');
+        updateProgress(100, 'Complete');
+        logLine('All scans complete.', 'ok');
+    }
+
+    function showReportDownload(scanId, sectionCount) {
+        logLine(`Report ready (${sectionCount} tool outputs)`, 'ok');
+        const cs = document.getElementById('console-section');
+        if (!document.getElementById('report-download-btn')) {
+            const d = document.createElement('div');
+            d.className = 'mt-3';
+            d.innerHTML = `<a id="report-download-btn" href="/api/report/${scanId}" class="inline-flex items-center gap-2 text-sm px-4 py-2.5 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20 hover:bg-emerald-500/20 transition font-medium">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            Download Report (${sectionCount} tools)
+        </a>`;
+            cs.appendChild(d);
+        }
+    }
+
+    // Autorun Support for Rescan functionality
+    window.addEventListener('DOMContentLoaded', () => {
+        const params = new URLSearchParams(window.location.search);
+        const target = params.get('target');
+        const deep = params.get('deep') === 'true';
+        const autorun = params.get('autorun') === 'true';
+        const attachId = params.get('attach');
+
+        if (target) {
+            const input = document.getElementById('endpoints-input');
+            if (input) input.value = target;
+
+            const detailedToggle = document.getElementById('detailed-toggle');
+            if (detailedToggle && deep) detailedToggle.checked = true;
+
+            if (attachId) {
+                setTimeout(() => { startScan([target], attachId); }, 300);
+            } else if (autorun) {
+                // Slight delay to ensure UI is fully rendered before stream begins
+                setTimeout(() => { startScan([target]); }, 300);
+            }
+        }
+    });
+</script>
+{% endblock %}

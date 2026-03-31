@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+
+{% block extra_head %}
+<style>
+    .collapsible-header {
+        cursor: pointer;
+        user-select: none;
+        transition: background 0.2s;
+    }
+
+    .collapsible-header:hover {
+        background: rgba(255, 255, 255, 0.02);
+    }
+
+    .json-viewer {
+        font-family: 'JetBrains Mono', 'Menlo', monospace;
+        font-size: 11px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-10 animate-fadeUp">
+    <div>
+        <h1 class="text-2xl font-bold text-white flex items-center gap-3">
+            <div class="w-1 h-6 rounded-full bg-gradient-to-b from-cyan-400 to-blue-500"></div>
+            Scan History
+        </h1>
+        <p class="text-gray-500 mt-1 text-sm">View all historical scans, deep research runs, and raw JSON data.</p>
+    </div>
+
+    <section>
+        <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+            <svg class="w-5 h-5 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M3 15a4 4 0 014-4h10a4 4 0 010 8H7a4 4 0 01-4-4zm4-7a4 4 0 017-2.646A5 5 0 0119 15" />
+            </svg>
+            Subnet Runs
+        </h2>
+        {% if subnet_runs %}
+        <div class="dark-card overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="border-b border-white/[0.06]">
+                        <tr class="text-gray-500 text-xs uppercase tracking-wider">
+                            <th class="px-5 py-3 text-left">#</th>
+                            <th class="px-5 py-3 text-left">Subnet</th>
+                            <th class="px-5 py-3 text-left">Started</th>
+                            <th class="px-5 py-3 text-left">Status</th>
+                            <th class="px-5 py-3 text-center">Hosts</th>
+                            <th class="px-5 py-3 text-center">Endpoints</th>
+                            <th class="px-5 py-3 text-center text-emerald-400">Safe</th>
+                            <th class="px-5 py-3 text-center text-red-400">Vuln</th>
+                            <th class="px-5 py-3 text-left">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for run in subnet_runs %}
+                        <tr class="border-b border-white/[0.03] hover:bg-white/[0.02] transition">
+                            <td class="px-5 py-3 font-mono text-gray-600">{{ run.id }}</td>
+                            <td class="px-5 py-3 font-medium text-gray-200">{{ run.network }}</td>
+                            <td class="px-5 py-3 font-mono text-xs text-gray-500">{{ run.started_at[:19] if run.started_at else '-' }}</td>
+                            <td class="px-5 py-3">
+                                <span class="tag {% if run.status == 'complete' %}tag-safe{% elif run.status in ('stopped', 'stopping') %}tag-transitional{% elif run.status == 'error' %}tag-unsafe{% else %}tag-unknown{% endif %}">{{ run.status }}</span>
+                            </td>
+                            <td class="px-5 py-3 text-center font-mono text-gray-400">{{ run.total_hosts }}</td>
+                            <td class="px-5 py-3 text-center font-mono text-gray-400">{{ run.total_endpoints }}</td>
+                            <td class="px-5 py-3 text-center font-mono text-emerald-400">{{ run.safe_count }}</td>
+                            <td class="px-5 py-3 text-center font-mono text-red-400">{{ run.vulnerable_count }}</td>
+                            <td class="px-5 py-3 flex gap-2">
+                                <a href="/subnets/{{ run.id }}" class="text-xs px-3 py-1 bg-violet-500/10 text-violet-400 rounded-lg border border-violet-500/20 hover:bg-violet-500/20 transition">Report</a>
+                                <button onclick="loadSubnetRun({{ run.id }})" class="text-xs px-3 py-1 bg-blue-500/10 text-blue-400 rounded-lg border border-blue-500/20 hover:bg-blue-500/20 transition">JSON</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% else %}
+        <div class="dark-card p-8 text-center text-gray-500">No subnet runs yet. <a href="/"
+                class="text-cyan-400 hover:text-cyan-300">Start one</a>.</div>
+        {% endif %}
+    </section>
+
+    <!-- Deep Research Runs -->
+    <section>
+        <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+            <svg class="w-5 h-5 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            Deep Research Runs
+        </h2>
+        {% if research_runs %}
+        <div class="dark-card overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="border-b border-white/[0.06]">
+                        <tr class="text-gray-500 text-xs uppercase tracking-wider">
+                            <th class="px-5 py-3 text-left">#</th>
+                            <th class="px-5 py-3 text-left">Domain</th>
+                            <th class="px-5 py-3 text-left">Started</th>
+                            <th class="px-5 py-3 text-left">Status</th>
+                            <th class="px-5 py-3 text-center">Total</th>
+                            <th class="px-5 py-3 text-center text-emerald-400">Safe</th>
+                            <th class="px-5 py-3 text-center text-red-400">Vuln</th>
+                            <th class="px-5 py-3 text-left">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for run in research_runs %}
+                        <tr class="border-b border-white/[0.03] hover:bg-white/[0.02] transition">
+                            <td class="px-5 py-3 font-mono text-gray-600">{{ run.id }}</td>
+                            <td class="px-5 py-3 font-medium text-gray-200">{{ run.domain }}</td>
+                            <td class="px-5 py-3 font-mono text-xs text-gray-500">{{ run.started_at[:19] if
+                                run.started_at else '-' }}</td>
+                            <td class="px-5 py-3">
+                                <span
+                                    class="tag {% if run.status == 'complete' %}tag-safe{% elif run.status in ('stopped', 'stopping') %}tag-transitional{% elif run.status == 'error' %}tag-unsafe{% else %}tag-unknown{% endif %}">{{
+                                    run.status }}</span>
+                            </td>
+                            <td class="px-5 py-3 text-center font-mono text-gray-400">{{ run.total_nodes }}</td>
+                            <td class="px-5 py-3 text-center font-mono text-emerald-400">{{ run.safe_count }}</td>
+                            <td class="px-5 py-3 text-center font-mono text-red-400">{{ run.vulnerable_count }}</td>
+                            <td class="px-5 py-3 flex gap-2">
+                                <a href="/research?mission_id={{ run.id }}"
+                                    class="text-xs px-3 py-1 bg-cyan-500/10 text-cyan-400 rounded-lg border border-cyan-500/20 hover:bg-cyan-500/20 transition">View
+                                    Graph</a>
+                                <a href="/research/report/{{ run.id }}"
+                                    class="text-xs px-3 py-1 bg-emerald-500/10 text-emerald-400 rounded-lg border border-emerald-500/20 hover:bg-emerald-500/20 transition">Report</a>
+                                <button onclick="loadResearchRun({{ run.id }})"
+                                    class="text-xs px-3 py-1 bg-blue-500/10 text-blue-400 rounded-lg border border-blue-500/20 hover:bg-blue-500/20 transition">JSON</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% else %}
+        <div class="dark-card p-8 text-center text-gray-500">No deep research runs yet. <a href="/research"
+                class="text-cyan-400 hover:text-cyan-300">Start one</a>.</div>
+        {% endif %}
+    </section>
+
+    <!-- Scanned Assets -->
+    <section>
+        <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+            <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+            </svg>
+            Scanned Assets ({{ assets|length }})
+        </h2>
+        {% if assets %}
+        <div class="space-y-3">
+            {% for item in assets %}
+            <div
+                class="dark-card border-l-4 {% if item.asset.is_pqc_ready %}pqc-safe{% elif item.asset.pqc_readiness_score >= 60 %}pqc-transitional{% elif item.asset.pqc_readiness_score >= 20 %}pqc-deprecated{% else %}pqc-unsafe{% endif %}">
+                <div class="collapsible-header px-5 py-4 flex justify-between items-center"
+                    onclick="toggleCollapse('asset-{{ item.asset.id }}')">
+                    <div class="flex items-center gap-4">
+                        <svg class="w-4 h-4 text-gray-600 transition-transform" id="arrow-asset-{{ item.asset.id }}"
+                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                        </svg>
+                        <div>
+                            <h3 class="font-bold text-white"><a href="/scan/{{ item.asset.endpoint }}"
+                                    class="hover:text-cyan-400 transition">{{ item.asset.endpoint }}</a></h3>
+                            <div class="flex items-center gap-3 mt-1 text-xs">
+                                <span class="font-mono text-gray-500 bg-white/5 px-2 py-0.5 rounded">{{
+                                    item.asset.protocol }}</span>
+                                <span class="font-mono text-gray-600">{{ item.scan_count }} scan(s)</span>
+                                <span class="font-mono text-gray-600">{{ item.asset.last_scanned[:19] if
+                                    item.asset.last_scanned else '-' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span
+                            class="tag {% if item.asset.is_pqc_ready %}tag-safe{% elif item.asset.pqc_readiness_score >= 60 %}tag-transitional{% elif item.asset.pqc_readiness_score >= 20 %}tag-deprecated{% else %}tag-unsafe{% endif %}">{{
+                            item.asset.risk_label }}</span>
+                        <span class="text-xs font-mono text-gray-500 bg-white/5 px-2 py-0.5 rounded">{{
+                            item.asset.pqc_readiness_score }}</span>
+                    </div>
+                </div>
+
+                <div id="asset-{{ item.asset.id }}" class="hidden border-t border-white/[0.04]">
+                    <div class="px-5 py-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        {% if item.latest_scan %}
+                        {% set cbom = item.latest_scan.cbom %}
+                        <div class="bg-white/[0.02] border border-white/[0.04] rounded-xl p-4">
+                            <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">Latest CBOM
+                            </h4>
+                            <ul class="text-sm space-y-2.5">
+                                <li class="flex justify-between"><span class="text-gray-500">TLS</span><span
+                                        class="font-mono text-gray-300">{{ cbom.tls_version }}</span></li>
+                                <li class="flex justify-between"><span class="text-gray-500">Cipher</span><span
+                                        class="font-mono text-gray-300 truncate ml-2">{{ cbom.cipher_suite }} <span
+                                            class="cat-{{ cbom.cipher_category|lower }}">({{ cbom.cipher_category
+                                            }})</span></span></li>
+                                <li class="flex justify-between"><span class="text-gray-500">KEX</span><span
+                                        class="font-mono text-gray-300">{{ cbom.negotiated_group }}</span></li>
+                                <li class="flex justify-between"><span class="text-gray-500">Signature</span><span
+                                        class="font-mono text-gray-300">{{ cbom.signature_algorithm }} <span
+                                            class="cat-{{ cbom.sig_category|lower }}">({{ cbom.sig_category }}{% if
+                                            cbom.sig_break_year %}, {{ cbom.sig_break_year }}{% endif %})</span></span>
+                                </li>
+                            </ul>
+                        </div>
+                        {% endif %}
+                        <div class="bg-white/[0.02] border border-white/[0.04] rounded-xl p-4">
+                            <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">Dependencies
+                            </h4>
+                            {% if item.dependencies %}
+                            <ul class="text-sm space-y-2">
+                                {% for dep in item.dependencies %}
+                                <li class="flex justify-between items-center">
+                                    <div><span class="text-gray-500 text-xs uppercase">{{ dep.type }}</span> <span
+                                            class="font-mono text-gray-300 ml-1">{{ dep.name }}</span></div>
+                                    <span class="tag {% if dep.safe %}tag-safe{% else %}tag-unsafe{% endif %}">{{
+                                        dep.pqc_category }}</span>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                            {% else %}
+                            <p class="text-gray-600 text-sm">No dependency data</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="px-5 pb-5">
+                        <div class="flex justify-between items-center mb-2">
+                            <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider">Raw JSON</h4>
+                            <div class="flex gap-2">
+                                <a href="/api/cbom/{{ item.asset.endpoint }}?download=true"
+                                    class="text-xs px-3 py-1 bg-blue-500/10 text-blue-400 rounded-lg border border-blue-500/20 hover:bg-blue-500/20 transition">SRS
+                                    CBOM</a>
+                                <a href="/api/cyclonedx/{{ item.asset.endpoint }}?download=true"
+                                    class="text-xs px-3 py-1 bg-violet-500/10 text-violet-400 rounded-lg border border-violet-500/20 hover:bg-violet-500/20 transition">CycloneDX
+                                    1.7</a>
+                                <button onclick="copyJson('json-{{ item.asset.id }}')"
+                                    class="text-xs px-3 py-1 bg-white/5 text-gray-400 rounded-lg border border-white/[0.06] hover:bg-white/10 transition">Copy</button>
+                            </div>
+                        </div>
+                        <div
+                            class="bg-[#0a0a10] border border-white/[0.04] rounded-xl p-4 overflow-x-auto max-h-72 overflow-y-auto">
+                            <pre class="json-viewer text-gray-400"
+                                id="json-{{ item.asset.id }}">{{ item.latest_scan | tojson(indent=2) if item.latest_scan else '{}' }}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="dark-card p-8 text-center text-gray-500">No assets scanned yet. <a href="/"
+                class="text-cyan-400 hover:text-cyan-300">Run a scan</a>.</div>
+        {% endif %}
+    </section>
+
+    <!-- Research JSON Modal -->
+    <div id="research-json-modal"
+        class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div
+            class="dark-card shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden flex flex-col border border-white/[0.08]">
+            <div class="flex justify-between items-center px-6 py-4 border-b border-white/[0.06]">
+                <h3 class="font-bold text-lg text-white" id="modal-title">Research Run JSON</h3>
+                <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="flex-1 overflow-auto p-6 bg-[#0a0a10]">
+                <pre class="json-viewer text-gray-400" id="modal-json">Loading...</pre>
+            </div>
+            <div class="px-6 py-3 border-t border-white/[0.06] flex gap-2">
+                <button onclick="copyModalJson()" class="text-sm px-3 py-1.5 gradient-btn text-white rounded-lg">Copy
+                    JSON</button>
+                <button onclick="closeModal()"
+                    class="text-sm px-3 py-1.5 bg-white/5 text-gray-400 rounded-lg hover:bg-white/10 transition">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function toggleCollapse(id) {
+        const el = document.getElementById(id);
+        const arrow = document.getElementById('arrow-' + id);
+        el.classList.toggle('hidden');
+        arrow.style.transform = el.classList.contains('hidden') ? '' : 'rotate(90deg)';
+    }
+
+    function copyJson(elId) {
+        const el = document.getElementById(elId);
+        if (el) navigator.clipboard.writeText(el.textContent);
+    }
+
+    let currentModalJson = '';
+
+    async function loadSubnetRun(runId) {
+        const modal = document.getElementById('research-json-modal');
+        const jsonEl = document.getElementById('modal-json');
+        const title = document.getElementById('modal-title');
+        modal.classList.remove('hidden');
+        jsonEl.textContent = 'Loading...';
+        title.textContent = 'Subnet Run #' + runId;
+        try {
+            const res = await fetch('/api/subnet/history/' + runId);
+            const data = await res.json();
+            currentModalJson = JSON.stringify(data, null, 2);
+            jsonEl.textContent = currentModalJson;
+        } catch (e) {
+            currentModalJson = JSON.stringify({ error: String(e) }, null, 2);
+            jsonEl.textContent = currentModalJson;
+        }
+    }
+
+    async function loadResearchRun(runId) {
+        const modal = document.getElementById('research-json-modal');
+        const jsonEl = document.getElementById('modal-json');
+        const title = document.getElementById('modal-title');
+        modal.classList.remove('hidden');
+        jsonEl.textContent = 'Loading...';
+        title.textContent = 'Research Run #' + runId;
+        try {
+            const res = await fetch('/api/research/history/' + runId);
+            const data = await res.json();
+            currentModalJson = JSON.stringify(data, null, 2);
+            jsonEl.textContent = currentModalJson;
+        } catch (e) {
+            jsonEl.textContent = 'Error loading data: ' + e.message;
+        }
+    }
+
+    function copyModalJson() {
+        navigator.clipboard.writeText(currentModalJson);
+    }
+
+    function closeModal() {
+        document.getElementById('research-json-modal').classList.add('hidden');
+    }
+</script>
+{% endblock %}

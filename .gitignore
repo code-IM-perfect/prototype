@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Rust build artifacts
+pqcscan-repo/target/
+
+# Database
+qpss.db
+
+# Editor temp files
+*.kate-swp
+*.swp
+*~
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+nohup.out
+/tmp/
+
+# Report outputs
+*.cdx.json
+
+# ignore binaries (there are more, need to remove them too)
+pqcscan2
+
+app.log

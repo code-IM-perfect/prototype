@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Dependencies{% endblock %}
+
+{% block content %}
+<div class="space-y-8 animate-fadeUp">
+    <div>
+        <h1 class="text-2xl font-bold text-white flex items-center gap-3">
+            <div class="w-1 h-6 rounded-full bg-gradient-to-b from-cyan-400 to-blue-500"></div>
+            Dependencies &amp; CBOM Tracking
+        </h1>
+        <p class="text-gray-500 mt-1 text-sm">Enterprise-wide cryptographic dependency inventory.</p>
+    </div>
+
+    {% if assets %}
+    <div class="dark-card overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="border-b border-white/[0.06]">
+                    <tr class="text-gray-500 text-xs uppercase tracking-wider">
+                        <th class="p-4">Endpoint</th>
+                        <th class="p-4">Status</th>
+                        <th class="p-4">Last Scanned</th>
+                        <th class="p-4">Dependencies (CBOM)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for asset in assets %}
+                    <tr class="border-b border-white/[0.03] hover:bg-white/[0.02] transition">
+                        <td class="p-4 font-bold text-white"><a href="/scan/{{ asset.endpoint }}"
+                                class="hover:text-cyan-400 transition">{{ asset.endpoint }}</a></td>
+                        <td class="p-4">
+                            {% if asset.is_pqc_ready %}
+                            <span class="tag tag-safe">Quantum Safe</span>
+                            {% else %}
+                            <span class="tag tag-unsafe">Vulnerable</span>
+                            {% endif %}
+                        </td>
+                        <td class="p-4 text-gray-500 font-mono text-xs">{{ asset.last_scanned.strftime('%Y-%m-%d
+                            %H:%M:%S') if asset.last_scanned and asset.last_scanned.strftime is defined else
+                            (asset.last_scanned[:19] if asset.last_scanned else '-') }}</td>
+                        <td class="p-4">
+                            <ul class="space-y-1.5">
+                                {% for dep in asset.dependencies %}
+                                <li class="flex items-center gap-2">
+                                    {% if dep.is_quantum_safe %}
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                    {% else %}
+                                    <span class="w-2 h-2 rounded-full bg-red-400"></span>
+                                    {% endif %}
+                                    <span class="text-gray-500 text-xs uppercase">{{ dep.component_type }}:</span>
+                                    <span class="font-mono text-xs text-gray-300">{{ dep.component_name }}</span>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="dark-card p-12 text-center">
+        <svg class="w-12 h-12 text-gray-700 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+        </svg>
+        <p class="text-gray-500">No assets tracked yet.</p>
+        <a href="/" class="text-cyan-400 hover:text-cyan-300 text-sm mt-2 inline-block">Go to Scanner
+            &amp; Discovery
+            →</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

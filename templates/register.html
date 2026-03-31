@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Register User{% endblock %}
+
+{% block extra_head %}
+<style>
+    .glass-card {
+        background: rgba(17, 17, 24, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        backdrop-filter: blur(20px);
+    }
+
+    .input-dark {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: #e2e8f0;
+        transition: all 0.2s;
+    }
+
+    .input-dark:focus {
+        border-color: rgba(139, 92, 246, 0.5);
+        box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+        outline: none;
+    }
+
+    .input-dark::placeholder {
+        color: #4a5568;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-[70vh] flex items-center justify-center">
+    <div class="glass-card rounded-2xl shadow-2xl p-8 w-full max-w-md animate-fadeUp">
+        <div class="text-center mb-8">
+            <div
+                class="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-violet-500/20">
+                <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                </svg>
+            </div>
+            <h1 class="text-2xl font-bold text-white">Register User</h1>
+            <p class="text-gray-500 text-sm mt-1">Create a new QPSS account</p>
+        </div>
+        {% if error %}
+        <div
+            class="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-xl mb-6 text-sm flex items-center gap-2">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            {{ error }}
+        </div>
+        {% endif %}
+        {% if success %}
+        <div
+            class="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-4 py-3 rounded-xl mb-6 text-sm flex items-center gap-2">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            {{ success }}
+        </div>
+        {% endif %}
+        <form method="POST" action="/register">
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-400 mb-2">Username</label>
+                <input type="text" name="username" required class="input-dark w-full rounded-xl p-3.5 text-sm"
+                    placeholder="Username" autofocus>
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-400 mb-2">Email</label>
+                <input type="email" name="email" required class="input-dark w-full rounded-xl p-3.5 text-sm"
+                    placeholder="user@example.com">
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-400 mb-2">Password</label>
+                <input type="password" name="password" required minlength="6"
+                    class="input-dark w-full rounded-xl p-3.5 text-sm" placeholder="Min 6 characters">
+            </div>
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-400 mb-2">Role</label>
+                <select name="role" class="input-dark w-full rounded-xl p-3.5 text-sm">
+                    <option value="viewer">Viewer (view only)</option>
+                    <option value="operator">Operator (scan + view)</option>
+                    <option value="admin">Admin (full access)</option>
+                </select>
+            </div>
+            <button type="submit"
+                class="w-full bg-gradient-to-r from-violet-500 to-purple-600 text-white py-3.5 rounded-xl hover:from-violet-600 hover:to-purple-700 transition font-semibold text-sm">Create
+                Account</button>
+        </form>
+        <p class="text-center text-sm text-gray-600 mt-6"><a href="/"
+                class="text-cyan-400 hover:text-cyan-300 transition">← Back to Scanner</a></p>
+    </div>
+</div>
+{% endblock %}

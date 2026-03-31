@@ -1,0 +1,16 @@
+[project]
+name = "qpss"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "bcrypt>=5.0.0",
+    "beautifulsoup4>=4.14.3",
+    "fastapi>=0.135.2",
+    "jinja2>=3.1.6",
+    "python-multipart>=0.0.22",
+    "requests>=2.33.0",
+    "sqlalchemy>=2.0.48",
+    "starlette<1",
+    "uvicorn>=0.42.0",
+    "xhtml2pdf>=0.2.17",
+]

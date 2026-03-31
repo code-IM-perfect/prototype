@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+{% block title %}Running Jobs{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-8">
+    <div class="flex justify-between items-end">
+        <div>
+            <h1 class="text-3xl font-bold text-white mb-2">Scanning Jobs</h1>
+            <p class="text-gray-400">Monitor active background scans and deep analysis tasks.</p>
+        </div>
+        <div class="flex gap-3">
+            <button onclick="refreshJobs()"
+                class="bg-white/5 hover:bg-white/10 text-gray-400 px-4 py-2 rounded-xl border border-white/10 transition flex items-center gap-2 text-sm font-medium">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
+                    </path>
+                </svg>
+                Refresh
+            </button>
+        </div>
+    </div>
+
+    <!-- Active Scans -->
+    <section class="space-y-4">
+        <h2 class="text-sm font-bold text-gray-500 uppercase tracking-widest flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan-500 animate-pulse"></span>
+            Active Scans
+        </h2>
+        <div id="active-scans-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Loading state -->
+            <div
+                class="col-span-full py-12 text-center text-gray-500 bg-white/[0.02] border border-dashed border-white/10 rounded-2xl">
+                Loading active jobs...
+            </div>
+        </div>
+    </section>
+
+    <!-- Subnet Runs -->
+    <section class="space-y-4">
+        <h2 class="text-sm font-bold text-gray-500 uppercase tracking-widest flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-violet-500"></span>
+            Subnet Runs
+        </h2>
+        <div class="dark-card overflow-hidden text-sm">
+            <table class="w-full text-left">
+                <thead class="bg-white/[0.03] text-gray-400 font-medium border-b border-white/5">
+                    <tr>
+                        <th class="px-6 py-4">Subnet</th>
+                        <th class="px-6 py-4">Status</th>
+                        <th class="px-6 py-4">Started</th>
+                        <th class="px-6 py-4 text-right">Report</th>
+                    </tr>
+                </thead>
+                <tbody id="subnet-runs-list" class="divide-y divide-white/5">
+                    <!-- Dynamic -->
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Deep Research Missions -->
+    <section class="space-y-4">
+        <h2 class="text-sm font-bold text-gray-500 uppercase tracking-widest flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            Deep Research Missions
+        </h2>
+        <div class="dark-card overflow-hidden text-sm">
+            <table class="w-full text-left">
+                <thead class="bg-white/[0.03] text-gray-400 font-medium border-b border-white/5">
+                    <tr>
+                        <th class="px-6 py-4">Target Domain</th>
+                        <th class="px-6 py-4">Status</th>
+                        <th class="px-6 py-4">Started</th>
+                        <th class="px-6 py-4 text-right">View Graph</th>
+                    </tr>
+                </thead>
+                <tbody id="research-missions-list" class="divide-y divide-white/5">
+                    <!-- Dynamic -->
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Deep Analysis Queue -->
+    <section class="space-y-4">
+        <h2 class="text-sm font-bold text-gray-500 uppercase tracking-widest flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-violet-500"></span>
+            Deep Analysis Job Status
+        </h2>
+        <div class="dark-card overflow-hidden text-sm">
+            <table class="w-full text-left">
+                <thead class="bg-white/[0.03] text-gray-400 font-medium border-b border-white/5">
+                    <tr>
+                        <th class="px-6 py-4">Endpoint</th>
+                        <th class="px-6 py-4">Status</th>
+                        <th class="px-6 py-4">Created</th>
+                        <th class="px-6 py-4 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="deep-jobs-list" class="divide-y divide-white/5">
+                    <!-- Dynamic -->
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Recent Scans -->
+    <section class="space-y-4">
+        <h2 class="text-sm font-bold text-gray-500 uppercase tracking-widest">Recent Completions</h2>
+        <div id="recent-scans-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- Dynamic -->
+        </div>
+    </section>
+</div>
+
+<script>
+    async function refreshJobs() {
+        try {
+            const res = await fetch('/api/jobs');
+            const data = await res.json();
+
+            renderActiveScans(data.active_scans);
+            renderDeepJobs(data.deep_jobs);
+            renderSubnetRuns(data.subnet_runs);
+            renderResearchMissions(data.research_missions);
+            renderRecentScans(data.recent_scans);
+        } catch (e) {
+            console.error("Failed to fetch jobs:", e);
+        }
+    }
+
+    function renderResearchMissions(missions) {
+        const container = document.getElementById('research-missions-list');
+        if (!missions || missions.length === 0) {
+            container.innerHTML = `<tr><td colspan="4" class="px-6 py-12 text-center text-gray-500">No active research missions.</td></tr>`;
+            return;
+        }
+
+        container.innerHTML = missions.map(m => {
+            const statusColor = m.status === 'running' ? 'emerald' : (m.status === 'stopping' ? 'amber' : (m.status === 'error' ? 'red' : 'gray'));
+            const pulse = m.status === 'running' ? 'animate-pulse' : '';
+            const showStop = m.status === 'running' || m.status === 'stopping';
+            return `
+                <tr class="hover:bg-white/[0.02] transition">
+                    <td class="px-6 py-4">
+                        <div class="font-bold text-white">${m.domain}</div>
+                        <div class="text-[10px] text-gray-500 font-mono tracking-tighter">MISSION_${m.id} • depth ${m.max_depth} • ${m.scope}${m.use_nmap ? ' • nmap-web' : ''}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium bg-${statusColor}-500/10 text-${statusColor}-400 border border-${statusColor}-500/20">
+                            <span class="w-1 h-1 rounded-full bg-${statusColor}-400 ${pulse}"></span>
+                            ${m.status.toUpperCase()}
+                        </span>
+                        <div class="mt-2 text-[10px] text-gray-500">nodes ${m.total_nodes} • safe ${m.safe_count} • vuln ${m.vulnerable_count}</div>
+                    </td>
+                    <td class="px-6 py-4 text-xs text-gray-500">${formatTime(m.started_at)}</td>
+                    <td class="px-6 py-4 text-right">
+                        <a href="/research?mission_id=${m.id}" class="text-xs font-bold text-emerald-400 hover:text-emerald-300 transition px-3 py-1.5 bg-emerald-400/5 rounded-lg border border-emerald-400/10">GRAPH</a>
+                        <a href="/research/report/${m.id}" class="ml-2 text-xs font-bold text-cyan-400 hover:text-cyan-300 transition px-3 py-1.5 bg-cyan-400/5 rounded-lg border border-cyan-400/10">REPORT</a>
+                        ${showStop ? `<button onclick="stopMission(${m.id})" class="ml-2 text-xs font-bold text-red-400 hover:text-red-300 transition px-3 py-1.5 bg-red-400/5 rounded-lg border border-red-400/10">STOP</button>` : ''}
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function renderSubnetRuns(runs) {
+        const container = document.getElementById('subnet-runs-list');
+        if (!runs || runs.length === 0) {
+            container.innerHTML = `<tr><td colspan="4" class="px-6 py-12 text-center text-gray-500">No subnet runs found.</td></tr>`;
+            return;
+        }
+
+        container.innerHTML = runs.map(r => {
+            const statusColor = r.status === 'running' ? 'violet' : (r.status === 'stopping' ? 'amber' : (r.status === 'error' ? 'red' : 'gray'));
+            const pulse = r.status === 'running' ? 'animate-pulse' : '';
+            const showStop = r.status === 'running' || r.status === 'stopping';
+            const modeLabel = r.port_mode === 'all' ? 'all ports' : (r.port_mode === 'custom' ? `custom:${r.custom_ports || ''}` : 'common ports');
+            return `
+                <tr class="hover:bg-white/[0.02] transition">
+                    <td class="px-6 py-4">
+                        <div class="font-bold text-white">${r.network}</div>
+                        <div class="text-[10px] text-gray-500 font-mono tracking-tighter">SUBNET_${r.id} • ${modeLabel}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium bg-${statusColor}-500/10 text-${statusColor}-400 border border-${statusColor}-500/20">
+                            <span class="w-1 h-1 rounded-full bg-${statusColor}-400 ${pulse}"></span>
+                            ${r.status.toUpperCase()}
+                        </span>
+                        <div class="mt-2 text-[10px] text-gray-500">hosts ${r.total_hosts} • endpoints ${r.total_endpoints} • scanned ${r.scanned_endpoints}</div>
+                    </td>
+                    <td class="px-6 py-4 text-xs text-gray-500">${formatTime(r.started_at)}</td>
+                    <td class="px-6 py-4 text-right">
+                        <a href="/subnets/${r.id}" class="text-xs font-bold text-violet-400 hover:text-violet-300 transition px-3 py-1.5 bg-violet-400/5 rounded-lg border border-violet-400/10">REPORT</a>
+                        ${showStop ? `<button onclick="stopSubnetRun(${r.id})" class="ml-2 text-xs font-bold text-red-400 hover:text-red-300 transition px-3 py-1.5 bg-red-400/5 rounded-lg border border-red-400/10">STOP</button>` : ''}
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    async function stopMission(missionId) {
+        try {
+            await fetch(`/api/research/${missionId}/stop`, { method: 'POST' });
+            refreshJobs();
+        } catch (e) {
+            console.error('Failed to stop mission:', e);
+        }
+    }
+
+    async function stopSubnetRun(runId) {
+        try {
+            await fetch(`/api/subnet/${runId}/stop`, { method: 'POST' });
+            refreshJobs();
+        } catch (e) {
+            console.error('Failed to stop subnet run:', e);
+        }
+    }
+
+    function renderActiveScans(scans) {
+        const container = document.getElementById('active-scans-list');
+        if (!scans || scans.length === 0) {
+            container.innerHTML = `<div class="col-span-full py-12 text-center text-gray-500 bg-white/[0.02] border border-dashed border-white/10 rounded-2xl">No active standard scans.</div>`;
+            return;
+        }
+
+        container.innerHTML = scans.map(s => `
+            <div class="dark-card p-5 border-l-4 border-cyan-500">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h3 class="font-bold text-white text-lg">${s.target}</h3>
+                        <p class="text-xs text-gray-500">ID: ${s.id} • Started ${formatTime(s.started_at)}</p>
+                    </div>
+                    <a href="/?attach=${s.id}&target=${encodeURIComponent(s.target)}" class="text-xs font-bold text-cyan-400 py-1.5 px-3 bg-cyan-400/10 rounded-lg hover:bg-cyan-400/20 transition border border-cyan-400/20">
+                        OPEN UI
+                    </a>
+                </div>
+                <div class="space-y-2">
+                    <div class="flex justify-between text-xs font-mono">
+                        <span class="text-gray-400">${s.text || 'Initializing...'}</span>
+                        <span class="text-cyan-400">${s.progress}%</span>
+                    </div>
+                    <div class="w-full bg-white/5 rounded-full h-1.5 overflow-hidden">
+                        <div class="bg-gradient-to-r from-cyan-500 to-blue-500 h-full transition-all duration-500" style="width: ${s.progress}%"></div>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function renderDeepJobs(jobs) {
+        const container = document.getElementById('deep-jobs-list');
+        if (!jobs || jobs.length === 0) {
+            container.innerHTML = `<tr><td colspan="4" class="px-6 py-12 text-center text-gray-500">No deep analysis jobs found.</td></tr>`;
+            return;
+        }
+
+        container.innerHTML = jobs.map(j => {
+            const statusColor = j.status === 'complete' ? 'emerald' : (j.status === 'failed' ? 'red' : 'violet');
+            const jobLabel = j.job_type === 'client_simulation' ? 'client simulation' : 'deep analysis';
+            return `
+                <tr class="hover:bg-white/[0.02] transition">
+                    <td class="px-6 py-4">
+                        <div class="font-mono text-xs text-gray-300">${j.endpoint}</div>
+                        <div class="text-[10px] text-gray-500 uppercase tracking-wider mt-1">${jobLabel}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-${statusColor}-500/10 text-${statusColor}-400 border border-${statusColor}-500/20">
+                            ${j.status}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-xs text-gray-500">${formatTime(j.created_at)}</td>
+                    <td class="px-6 py-4 text-right">
+                        <a href="/scan/${encodeURIComponent(j.endpoint)}" class="text-xs font-bold text-gray-400 hover:text-white transition px-3 py-1.5 bg-white/5 rounded-lg border border-white/10">DETAILS</a>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function renderRecentScans(scans) {
+        const container = document.getElementById('recent-scans-list');
+        if (!scans || scans.length === 0) {
+            container.innerHTML = '';
+            return;
+        }
+
+        container.innerHTML = scans.map(s => `
+            <div class="dark-card p-4 flex flex-col justify-between">
+                <div>
+                    <h3 class="font-bold text-white text-sm mb-1">${s.target}</h3>
+                    <div class="flex items-center gap-2 mb-3">
+                        <span class="text-[10px] uppercase font-bold text-gray-500">Status:</span>
+                        <span class="text-[10px] uppercase font-bold text-emerald-400">${s.status}</span>
+                    </div>
+                </div>
+                <div class="flex justify-between items-center mt-2 pt-2 border-t border-white/5">
+                    <span class="text-[10px] text-gray-600">${formatTime(s.completed_at || s.started_at)}</span>
+                    <a href="/?target=${encodeURIComponent(s.target)}&autorun=false" class="text-[10px] font-bold text-cyan-400/70 hover:text-cyan-400 transition">RE-RUN</a>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function formatTime(iso) {
+        if (!iso) return 'N/A';
+        const d = new Date(iso);
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Polling
+    setInterval(refreshJobs, 3000);
+    refreshJobs();
+</script>
+{% endblock %}

@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Research Run Report{% endblock %}
+
+{% block content %}
+{% set run = report.run %}
+<div class="space-y-8">
+    <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+        <div>
+            <div class="text-xs uppercase tracking-[0.3em] text-emerald-300/70">Research Report</div>
+            <h1 class="text-3xl font-bold text-white mt-2">{{ run.domain }}</h1>
+            <p class="text-sm text-gray-500 mt-2">Analytical view of the mission. Use the graph page for live topology
+                and the endpoint detail pages for full scan evidence.</p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+            <a href="/research?mission_id={{ run.id }}"
+                class="px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-sm">Open
+                Graph</a>
+            <a href="/jobs" class="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-gray-300 text-sm">Jobs
+                Library</a>
+            <a href="/api/research/export?run_id={{ run.id }}" target="_blank"
+                class="px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-100 text-sm">PDF
+                Briefing →</a>
+            <a href="/api/research/export/txt?run_id={{ run.id }}" target="_blank"
+                class="px-4 py-2 rounded-xl bg-blue-500/20 border border-blue-500/30 text-blue-100 text-sm">Debug Log
+                →</a>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-6 gap-4">
+        <div class="dark-card p-4">
+            <div class="text-xs text-gray-500 uppercase">Status</div>
+            <div class="text-lg font-bold text-white mt-2">{{ run.status }}</div>
+        </div>
+        <div class="dark-card p-4">
+            <div class="text-xs text-gray-500 uppercase">Nodes</div>
+            <div class="text-lg font-bold text-white mt-2">{{ run.total_nodes }}</div>
+        </div>
+        <div class="dark-card p-4">
+            <div class="text-xs text-gray-500 uppercase">Safe</div>
+            <div class="text-lg font-bold text-emerald-400 mt-2">{{ run.safe_count }}</div>
+        </div>
+        <div class="dark-card p-4">
+            <div class="text-xs text-gray-500 uppercase">Vulnerable</div>
+            <div class="text-lg font-bold text-rose-400 mt-2">{{ run.vulnerable_count }}</div>
+        </div>
+        <div class="dark-card p-4">
+            <div class="text-xs text-gray-500 uppercase">Depth</div>
+            <div class="text-lg font-bold text-white mt-2">{{ run.max_depth }}</div>
+        </div>
+        <div class="dark-card p-4">
+            <div class="text-xs text-gray-500 uppercase">Scope</div>
+            <div class="text-lg font-bold text-white mt-2">{{ run.scope }}</div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="dark-card p-5">
+            <div class="text-sm font-bold text-white mb-4">Mission Profile</div>
+            <div class="space-y-3 text-sm">
+                <div class="flex justify-between"><span class="text-gray-500">Nmap Web Enumeration</span><span
+                        class="text-gray-200">{{ 'Enabled' if run.use_nmap else 'Disabled' }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">Started</span><span
+                        class="text-gray-200">{{ run.started_at or 'N/A' }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">Completed</span><span
+                        class="text-gray-200">{{ run.completed_at or 'Running' }}</span></div>
+            </div>
+        </div>
+        <div class="dark-card p-5">
+            <div class="text-sm font-bold text-white mb-4">Discovery Sources</div>
+            <div class="space-y-3">
+                {% for source, count in report.stats.source_counts.items() %}
+                <div>
+                    <div class="flex justify-between text-xs text-gray-400 mb-1"><span>{{ source }}</span><span>{{ count
+                            }}</span></div>
+                    <div class="h-2 rounded-full bg-white/5 overflow-hidden">
+                        <div class="h-full bg-gradient-to-r from-emerald-500 to-cyan-500"
+                            style="width: {{ (count / (run.total_nodes or 1) * 100) | round(1) }}%"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="dark-card p-5">
+            <div class="text-sm font-bold text-white mb-4">Depth Distribution</div>
+            <div class="space-y-3">
+                {% for depth, count in report.stats.depth_counts.items() %}
+                <div>
+                    <div class="flex justify-between text-xs text-gray-400 mb-1"><span>Depth {{ depth }}</span><span>{{
+                            count }}</span></div>
+                    <div class="h-2 rounded-full bg-white/5 overflow-hidden">
+                        <div class="h-full bg-gradient-to-r from-violet-500 to-fuchsia-500"
+                            style="width: {{ (count / (run.total_nodes or 1) * 100) | round(1) }}%"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="dark-card p-5">
+            <div class="text-sm font-bold text-white mb-4">Node Kinds</div>
+            <div class="space-y-3">
+                {% for kind, count in report.stats.kind_counts.items() %}
+                <div class="flex justify-between text-sm">
+                    <span class="text-gray-400 capitalize">{{ kind }}</span>
+                    <span class="text-white font-mono">{{ count }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="dark-card p-5">
+            <div class="text-sm font-bold text-white mb-4">Protocol Coverage</div>
+            <div class="space-y-3">
+                {% for protocol, count in report.stats.protocol_counts.items() %}
+                <div class="flex justify-between text-sm">
+                    <span class="text-gray-400">{{ protocol }}</span>
+                    <span class="text-white font-mono">{{ count }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="dark-card p-5">
+            <div class="text-sm font-bold text-white mb-4">Execution Status</div>
+            <div class="space-y-3">
+                {% for status, count in report.stats.status_counts.items() %}
+                <div class="flex justify-between text-sm">
+                    <span class="text-gray-400 capitalize">{{ status }}</span>
+                    <span class="text-white font-mono">{{ count }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="dark-card p-5">
+            <div class="text-sm font-bold text-white mb-4">High-Risk Nodes</div>
+            <div class="space-y-3 max-h-[420px] overflow-auto">
+                {% for item in report.vulnerable_nodes %}
+                <div class="rounded-2xl border border-rose-500/10 bg-rose-500/[0.03] p-4">
+                    <div class="flex justify-between gap-4">
+                        <div>
+                            <div class="font-mono text-sm text-white">{{ item.url }}</div>
+                            <div class="text-xs text-gray-400 mt-1">{{ item.kind }} • depth {{ item.depth }} • {{
+                                item.discovery_source }}</div>
+                        </div>
+                        {% if item.endpoint %}
+                        <a href="/scan/{{ item.endpoint }}" class="text-xs text-cyan-300">Open Endpoint</a>
+                        {% endif %}
+                    </div>
+                    <div class="text-xs text-rose-300 mt-3">{{ item.summary or 'Vulnerable' }}</div>
+                </div>
+                {% else %}
+                <div class="text-sm text-gray-500">No vulnerable nodes recorded for this run.</div>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="dark-card p-5">
+            <div class="text-sm font-bold text-white mb-4">Mission Nodes</div>
+            <div class="space-y-3 max-h-[420px] overflow-auto">
+                {% for item in run.results %}
+                <div class="rounded-2xl border border-white/5 bg-white/[0.02] p-4">
+                    <div class="flex justify-between gap-4">
+                        <div>
+                            <div class="font-mono text-sm text-white">{{ item.url }}</div>
+                            <div class="text-xs text-gray-400 mt-1">{{ item.kind }} • depth {{ item.depth }} • {{
+                                item.discovery_source }}</div>
+                        </div>
+                        <div class="text-right text-xs">
+                            <div class="text-gray-400">{{ item.status }}</div>
+                            {% if item.asset_endpoint %}
+                            <a href="/scan/{{ item.asset_endpoint }}" class="text-cyan-300">Detail</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% if item.summary %}
+                    <div class="text-xs text-gray-400 mt-3">{{ item.summary }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

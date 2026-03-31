@@ -1,0 +1,522 @@
+{% extends "base.html" %}
+{% block title %}Deep Research Discovery{% endblock %}
+
+{% block extra_head %}
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+    #research-viewport {
+        background: radial-gradient(circle at center, #0a0a15 0%, #050510 100%);
+        overflow: hidden;
+        position: relative;
+        height: calc(100vh - 120px);
+        border-radius: 1.5rem;
+    }
+
+    .node {
+        stroke: #fff;
+        stroke-width: 1.5px;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+    .node:hover {
+        stroke-width: 3px;
+        filter: brightness(1.5);
+    }
+
+    .link {
+        stroke: #444;
+        stroke-opacity: 0.6;
+        stroke-width: 1px;
+    }
+
+    .label {
+        font-size: 10px;
+        fill: #94a3b8;
+        font-family: 'JetBrains Mono', monospace;
+        pointer-events: none;
+    }
+
+    .mission-control {
+        position: absolute;
+        top: 1.5rem;
+        left: 1.5rem;
+        width: 320px;
+        z-index: 50;
+    }
+
+    .node-scanning {
+        animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+        0% {
+            filter: drop-shadow(0 0 2px rgba(168, 85, 247, 0.5));
+        }
+
+        50% {
+            filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.8));
+        }
+
+        100% {
+            filter: drop-shadow(0 0 2px rgba(168, 85, 247, 0.5));
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="research-viewport" class="border border-white/[0.05] animate-fadeUp">
+    <!-- Mission Control Panel -->
+    <div class="mission-control dark-card p-5 space-y-4">
+        <div class="flex items-center gap-2 mb-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-500 animate-pulse"></span>
+            <h2 class="text-sm font-bold text-white uppercase tracking-wider">Mission Control</h2>
+        </div>
+
+        <div>
+            <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Target Seed</label>
+            <input type="text" id="target-domain"
+                class="w-full bg-white/[0.03] border border-white/[0.08] rounded-lg p-2 text-sm text-gray-200 font-mono focus:border-cyan-500/50 outline-none"
+                placeholder="example.com">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Max Depth</label>
+                <select id="max-depth"
+                    class="w-full bg-white/[0.03] border border-white/[0.08] rounded-lg p-2 text-xs text-gray-200 outline-none">
+                    <option value="1">Depth 1</option>
+                    <option value="2">Depth 2</option>
+                    <option value="3">Depth 3</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Scope</label>
+                <select id="scope"
+                    class="w-full bg-white/[0.03] border border-white/[0.08] rounded-lg p-2 text-xs text-gray-200 outline-none">
+                    <option value="domain">First-Party Only</option>
+                    <option value="external">Include External</option>
+                </select>
+            </div>
+        </div>
+
+        <label class="flex items-center justify-between gap-3 bg-amber-500/5 border border-amber-500/15 rounded-lg p-3"
+            title="Optional slow path. This runs Nmap web-port enumeration on each discovered host and can take a long time on large missions.">
+            <div>
+                <div class="flex items-center gap-2 text-[10px] font-bold text-amber-300 uppercase">
+                    <span>Nmap Web Enumeration</span>
+                    <span
+                        class="text-[9px] px-1.5 py-0.5 rounded bg-amber-400/10 border border-amber-400/20">Slow</span>
+                </div>
+                <div class="text-xs text-amber-100/70 mt-1">Enumerate alternate web ports on each discovered host. This
+                    will take excessive time on larger crawls.</div>
+            </div>
+            <input id="use-nmap" type="checkbox"
+                class="h-4 w-4 rounded border-white/20 bg-transparent text-cyan-500 focus:ring-cyan-500/50">
+        </label>
+
+        <div class="grid grid-cols-2 gap-3">
+            <button onclick="startMission()" id="start-btn"
+                class="w-full gradient-btn p-2 rounded-lg text-white text-sm font-bold flex items-center justify-center gap-2">
+                Initiate
+            </button>
+            <button onclick="stopMission()" id="stop-btn"
+                class="hidden w-full bg-red-500/10 border border-red-500/20 text-red-500 p-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 hover:bg-red-500/20 transition">
+                Stop
+            </button>
+        </div>
+
+        <div id="mission-stats" class="hidden border-t border-white/[0.05] pt-4 space-y-2">
+            <div class="bg-white/[0.03] p-2 rounded-lg mb-2">
+                <p id="status-text" class="text-[10px] text-cyan-400 font-mono animate-pulse">Initializing...</p>
+            </div>
+            <div class="flex justify-between text-[10px] text-gray-500">
+                <span>Discovered Nodes</span>
+                <span id="node-count" class="text-gray-300">0</span>
+            </div>
+            <div class="flex justify-between text-[10px] text-gray-500">
+                <span>Vulnerable</span>
+                <span id="vuln-count" class="text-red-400">0</span>
+            </div>
+            <div class="space-y-2 mt-4 pt-4 border-t border-white/[0.05]">
+                <a id="report-view-btn" href="#"
+                    class="hidden w-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-[11px] font-bold py-2 rounded-lg text-center hover:bg-cyan-500/20 transition">
+                    View Analytical Report →
+                </a>
+                <div class="grid grid-cols-2 gap-2">
+                    <a id="briefing-btn" href="#" target="_blank"
+                        class="hidden bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-bold py-2 rounded-lg text-center hover:bg-emerald-500/20 transition">
+                        PDF Briefing
+                    </a>
+                    <a id="debug-log-btn" href="#" target="_blank"
+                        class="hidden bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-bold py-2 rounded-lg text-center hover:bg-blue-500/20 transition">
+                        Debug Log
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SVG Graph Container -->
+    <svg id="graph-svg" class="w-full h-full"></svg>
+
+    <!-- Node Info Sidebar -->
+    <div id="node-sidebar"
+        class="absolute top-6 right-6 w-72 dark-card p-5 transform translate-x-[120%] transition-transform duration-300 z-50">
+        <button onclick="closeSidebar()" class="absolute top-3 right-3 text-gray-500 hover:text-white">&times;</button>
+        <div id="node-details" class="space-y-4">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let width, height;
+    const svg = d3.select("#graph-svg");
+    let simulation, link, node, label;
+    let graphData = { nodes: [], links: [] };
+    let evtSource = null;
+    let currentMissionId = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        initGraph();
+
+        // Check for mission_id in URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const missionId = urlParams.get('mission_id');
+        if (missionId) {
+            hydrateMission(missionId);
+        }
+    });
+
+    function initGraph() {
+        const container = document.getElementById('research-viewport');
+        width = container.clientWidth;
+        height = container.clientHeight;
+
+        simulation = d3.forceSimulation(graphData.nodes)
+            .force("link", d3.forceLink(graphData.links).id(d => d.id).distance(100))
+            .force("charge", d3.forceManyBody().strength(-300))
+            .force("center", d3.forceCenter(width / 2, height / 2))
+            .on("tick", ticked);
+
+        link = svg.append("g").attr("class", "links").selectAll("line");
+        node = svg.append("g").attr("class", "nodes").selectAll("circle");
+        label = svg.append("g").attr("class", "labels").selectAll("text");
+
+        window.addEventListener('resize', () => {
+            width = container.clientWidth;
+            height = container.clientHeight;
+            simulation.force("center", d3.forceCenter(width / 2, height / 2));
+            simulation.alpha(0.3).restart();
+        });
+    }
+
+    async function hydrateMission(missionId) {
+        currentMissionId = missionId;
+        try {
+            const resp = await fetch(`/api/research/${missionId}/graph`);
+            const data = await resp.json();
+
+            if (data.nodes) {
+                graphData.nodes = data.nodes;
+                graphData.links = data.links || [];
+
+                document.getElementById('mission-stats').classList.remove('hidden');
+                document.getElementById('node-count').innerText = graphData.nodes.length;
+                document.getElementById('target-domain').value = data.mission.domain;
+                document.getElementById('max-depth').value = data.mission.max_depth || 1;
+                document.getElementById('scope').value = data.mission.scope || 'domain';
+                document.getElementById('use-nmap').checked = Boolean(data.mission.use_nmap);
+                document.getElementById('status-text').innerText = `Mission Status: ${data.mission.status}`;
+
+                if (data.mission.status === 'running') {
+                    document.getElementById('stop-btn').classList.remove('hidden');
+                    document.getElementById('start-btn').classList.add('hidden');
+                    connectMission(missionId);
+                } else if (data.mission.status === 'stopping') {
+                    document.getElementById('stop-btn').classList.remove('hidden');
+                    document.getElementById('start-btn').classList.add('hidden');
+                    connectMission(missionId);
+                } else {
+                    document.getElementById('start-btn').innerText = "Restart Mission";
+                    if (data.mission.status === 'complete') {
+                        const briefingBtn = document.getElementById('briefing-btn');
+                        const debugLogBtn = document.getElementById('debug-log-btn');
+                        const reportViewBtn = document.getElementById('report-view-btn');
+                        briefingBtn.href = `/api/research/export?run_id=${missionId}`;
+                        debugLogBtn.href = `/api/research/export/txt?run_id=${missionId}`;
+                        reportViewBtn.href = `/research/report/${missionId}`;
+                        briefingBtn.classList.remove('hidden');
+                        debugLogBtn.classList.remove('hidden');
+                        reportViewBtn.classList.remove('hidden');
+                    }
+                }
+
+                updateGraph();
+                updateVulnCount();
+            }
+        } catch (e) {
+            console.error("Failed to hydrate mission:", e);
+        }
+    }
+
+    function ticked() {
+        link.attr("x1", d => d.source.x).attr("y1", d => d.source.y)
+            .attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+        node.attr("cx", d => d.x).attr("cy", d => d.y);
+        label.attr("x", d => d.x + 12).attr("y", d => d.y + 4);
+    }
+
+    function updateGraph() {
+        // Update Links
+        link = link.data(graphData.links, d => `${d.source.id || d.source}-${d.target.id || d.target}`);
+        link.exit().remove();
+        link = link.enter().append("line").attr("class", "link").merge(link);
+
+        // Update Nodes
+        node = node.data(graphData.nodes, d => d.id);
+        node.exit().remove();
+        node = node.enter()
+            .append("circle")
+            .attr("class", d => `node ${d.status === 'scanning' ? 'node-scanning' : ''}`)
+            .attr("r", d => d.kind === 'root' ? 12 : 8)
+            .attr("fill", d => getNodeColor(d))
+            .on("click", (e, d) => showNodeDetails(d))
+            .call(d3.drag()
+                .on("start", dragstarted)
+                .on("drag", dragged)
+                .on("end", dragended))
+            .merge(node);
+
+        node.attr("fill", d => getNodeColor(d))
+            .attr("r", d => d.kind === 'root' ? 12 : 8)
+            .attr("class", d => `node ${d.status === 'scanning' ? 'node-scanning' : ''}`);
+
+        // Update Labels
+        label = label.data(graphData.nodes, d => d.id);
+        label.exit().remove();
+        label = label.enter()
+            .append("text")
+            .attr("class", "label")
+            .text(d => truncate(d.url.replace('https://', '').replace(/\/$/, ''), 20))
+            .merge(label);
+
+        simulation.nodes(graphData.nodes);
+        simulation.force("link").links(graphData.links);
+        simulation.alpha(0.5).restart();
+    }
+
+    function getNodeColor(d) {
+        if (d.status === 'discovered') {
+            if (d.kind === 'root') return "#06b6d4"; // Cyan
+            if (d.kind === 'dependency') return "#f59e0b"; // Amber
+            return "#475569"; // Slate
+        }
+        if (d.status === 'scanning') return "#a855f7"; // Violet
+        if (d.status === 'skipped') return "#94a3b8"; // Muted slate
+        if (d.status === 'error') return "#ef4444"; // Red
+        if (d.status === 'complete') {
+            return d.is_pqc_ready ? "#10b981" : "#f43f5e"; // Emerald vs Rose
+        }
+        return "#fff";
+    }
+
+    function dragstarted(event) {
+        if (!event.active) simulation.alphaTarget(0.3).restart();
+        event.subject.fx = event.subject.x;
+        event.subject.fy = event.subject.y;
+    }
+    function dragged(event) {
+        event.subject.fx = event.x;
+        event.subject.fy = event.y;
+    }
+    function dragended(event) {
+        if (!event.active) simulation.alphaTarget(0);
+        event.subject.fx = null;
+        event.subject.fy = null;
+    }
+
+    async function startMission() {
+        const domain = document.getElementById('target-domain').value;
+        const depth = document.getElementById('max-depth').value;
+        const scope = document.getElementById('scope').value;
+        const useNmap = document.getElementById('use-nmap').checked;
+        if (!domain.trim()) return;
+
+        graphData = { nodes: [], links: [] };
+        updateGraph();
+        updateVulnCount();
+        document.getElementById('node-count').innerText = '0';
+        document.getElementById('status-text').innerText = 'Initializing mission...';
+        document.getElementById('mission-stats').classList.remove('hidden');
+        document.getElementById('briefing-btn').classList.add('hidden');
+        document.getElementById('debug-log-btn').classList.add('hidden');
+        document.getElementById('report-view-btn').classList.add('hidden');
+        document.getElementById('stop-btn').classList.add('hidden');
+
+        const btn = document.getElementById('start-btn');
+        btn.disabled = true;
+        btn.innerHTML = `<span class="animate-spin text-lg">⚙️</span> Initiating...`;
+
+        const formData = new FormData();
+        formData.append("domain", domain);
+        formData.append("depth", depth);
+        formData.append("scope", scope);
+        if (useNmap) formData.append("use_nmap", "true");
+
+        try {
+            const resp = await fetch("/api/research/start", { method: "POST", body: formData });
+            const data = await resp.json();
+            if (data.mission_id) {
+                currentMissionId = data.mission_id;
+                window.history.pushState({}, '', `?mission_id=${data.mission_id}`);
+                connectMission(data.mission_id);
+                document.getElementById('start-btn').classList.add('hidden');
+                document.getElementById('stop-btn').classList.remove('hidden');
+            }
+        } catch (e) {
+            btn.disabled = false;
+            btn.innerHTML = "Initiate";
+        }
+    }
+
+    async function stopMission() {
+        if (!currentMissionId) return;
+        try {
+            await fetch(`/api/research/${currentMissionId}/stop`, { method: "POST" });
+            document.getElementById('status-text').innerText = "Stopping mission...";
+        } catch (e) {
+            console.error("Stop failed:", e);
+        }
+    }
+
+    function connectMission(missionId) {
+        if (evtSource) evtSource.close();
+
+        evtSource = new EventSource(`/api/research/stream/${missionId}`);
+        evtSource.onmessage = (event) => {
+            const payload = JSON.parse(event.data);
+            const data = payload.data;
+
+            if (payload.type === 'node_discovery') {
+                // Avoid duplication
+                if (!graphData.nodes.find(n => n.id === data.id)) {
+                    graphData.nodes.push(data);
+                    if (data.parent_id) {
+                        graphData.links.push({ source: data.parent_id, target: data.id });
+                    }
+                    updateGraph();
+                    document.getElementById('node-count').innerText = graphData.nodes.length;
+                }
+            } else if (payload.type === 'node_update') {
+                const target = graphData.nodes.find(n => n.id === data.id);
+                if (target) {
+                    Object.assign(target, data);
+                    updateGraph();
+                    updateVulnCount();
+                }
+            } else if (payload.type === 'mission_status') {
+                document.getElementById('status-text').innerText = data.message;
+            } else if (payload.type === 'mission_complete') {
+                const finalStatus = data.status === 'stopped' ? 'Mission Stopped' : 'Mission Complete';
+                document.getElementById('status-text').innerText = finalStatus;
+                document.getElementById('status-text').classList.remove('animate-pulse');
+                document.getElementById('stop-btn').classList.add('hidden');
+                document.getElementById('start-btn').classList.remove('hidden');
+                document.getElementById('start-btn').disabled = false;
+                document.getElementById('start-btn').innerText = "Restart Mission";
+                const briefingBtn = document.getElementById('briefing-btn');
+                const debugLogBtn = document.getElementById('debug-log-btn');
+                const reportViewBtn = document.getElementById('report-view-btn');
+                if (data.status !== 'stopped') {
+                    briefingBtn.href = `/api/research/export?run_id=${missionId}`;
+                    debugLogBtn.href = `/api/research/export/txt?run_id=${missionId}`;
+                    reportViewBtn.href = `/research/report/${missionId}`;
+                    briefingBtn.classList.remove('hidden');
+                    debugLogBtn.classList.remove('hidden');
+                    reportViewBtn.classList.remove('hidden');
+                }
+                showToast(finalStatus, null, false);
+                evtSource.close();
+            } else if (payload.type === 'mission_error') {
+                document.getElementById('status-text').innerText = `Error: ${data.error}`;
+                document.getElementById('status-text').classList.add('text-red-400');
+                document.getElementById('stop-btn').classList.add('hidden');
+                document.getElementById('start-btn').classList.remove('hidden');
+                document.getElementById('start-btn').disabled = false;
+                document.getElementById('start-btn').innerText = "Retry Mission";
+                showToast("Mission Error", data.error, true);
+                evtSource.close();
+            }
+        };
+    }
+
+    function updateVulnCount() {
+        const count = graphData.nodes.filter(n => n.is_pqc_ready === false).length;
+        document.getElementById('vuln-count').innerText = count;
+    }
+
+    function truncate(str, n) {
+        return (str.length > n) ? str.substr(0, n - 1) + '...' : str;
+    }
+
+    function showNodeDetails(d) {
+        const sidebar = document.getElementById('node-sidebar');
+        const details = document.getElementById('node-details');
+
+        details.innerHTML = `
+            <div class="flex items-center gap-2">
+                <div class="w-3 h-3 rounded-full" style="background:${getNodeColor(d)}"></div>
+                <h3 class="text-sm font-bold text-white truncate">${d.url}</h3>
+            </div>
+            <div class="space-y-3">
+                <div class="grid grid-cols-2 gap-2 text-[10px]">
+                    <div class="text-gray-500">Kind</div>
+                    <div class="text-gray-300 capitalize">${d.kind || 'Unknown'}</div>
+                    <div class="text-gray-500">Status</div>
+                    <div class="text-gray-300 capitalize">${d.status}</div>
+                    <div class="text-gray-500">Depth</div>
+                    <div class="text-gray-300">${d.depth}</div>
+                    <div class="text-gray-500">Source</div>
+                    <div class="text-gray-300 capitalize">${(d.discovery_source || 'seed').replaceAll('_', ' ')}</div>
+                    ${d.asset_endpoint ? `
+                    <div class="text-gray-500">Scan Endpoint</div>
+                    <div class="text-cyan-300 font-mono break-all">${d.asset_endpoint}</div>
+                    ` : ''}
+                </div>
+                ${d.summary ? `
+                    <div class="bg-white/[0.03] p-3 rounded-xl border border-white/[0.05]">
+                        <p class="text-[10px] text-gray-500 uppercase font-bold mb-1">Result Summary</p>
+                        <p class="text-xs font-mono text-cyan-400">${d.summary}</p>
+                    </div>
+                ` : ''}
+                ${d.status === 'complete' ? `
+                    <div class="p-3 rounded-xl text-center ${d.is_pqc_ready ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}">
+                        <p class="text-xs font-bold">${d.is_pqc_ready ? 'Quantum Safe' : 'Quantum Vulnerable'}</p>
+                    </div>
+                ` : ''}
+                ${d.asset_endpoint ? `
+                    <a href="/scan/${encodeURIComponent(d.asset_endpoint)}" class="block text-center text-xs font-bold text-cyan-400 py-2 rounded-xl bg-cyan-500/10 border border-cyan-500/20 hover:bg-cyan-500/20 transition">Open Scan Detail</a>
+                ` : ''}
+            </div>
+        `;
+        sidebar.style.transform = "translateX(0)";
+    }
+
+    function closeSidebar() {
+        document.getElementById('node-sidebar').style.transform = "translateX(120%)";
+    }
+
+    function showToast(title, msg, isError) {
+        if (window.showNotification) {
+            window.showNotification(title, msg, isError ? 'error' : 'success');
+        } else {
+            console.log("Toast:", title, msg);
+        }
+    }
+</script>
+{% endblock %}

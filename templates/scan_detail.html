@@ -1,0 +1,1314 @@
+{% extends "base.html" %}
+{% block title %}{{ endpoint }}{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6 animate-fadeUp">
+    <!-- Header -->
+    <div class="flex items-start justify-between flex-wrap gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-white">{{ endpoint }}</h1>
+            <p class="text-sm text-gray-500 mt-1">QPSS Assessment: {{ scan_time or 'N/A' }} · Scan ID: <span
+                    class="font-mono text-gray-600">{{ scan_id or 'N/A' }}</span></p>
+        </div>
+        <div class="flex items-center gap-2">
+            <!-- Diff Mode Toggle -->
+            {% if prev_scan %}
+            <button onclick="toggleDiffMode()" id="diff-toggle-btn"
+                class="text-xs px-3 py-1.5 bg-violet-500/10 text-violet-400 rounded-lg border border-violet-500/20 hover:bg-violet-500/20 transition flex items-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                </svg>
+                Compare Previous
+            </button>
+            {% endif %}
+
+            <!-- Rescan Button -->
+            <a href="/?target={{ endpoint }}&deep={{ 'true' if deep_job else 'false' }}&autorun=true"
+                class="text-xs px-3 py-1.5 bg-cyan-500/10 text-cyan-400 rounded-lg border border-cyan-500/20 hover:bg-cyan-500/20 transition flex items-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Rescan
+            </a>
+
+            <!-- Back to Scanner -->
+            <a href="/"
+                class="text-xs px-3 py-1.5 bg-white/5 text-gray-400 rounded-lg border border-white/[0.06] hover:bg-white/10 transition flex items-center gap-1 text-nowrap">
+                <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                Back
+            </a>
+        </div>
+    </div>
+
+    <div class="flex gap-3 flex-wrap no-print">
+        <button onclick="window.print()"
+            class="px-4 py-2.5 bg-gray-500/10 text-gray-400 rounded-xl border border-gray-500/20 hover:bg-gray-500/20 transition text-sm font-medium flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            Save as PDF
+        </button>
+        <a href="/api/cbom/{{ endpoint }}?download=true"
+            class="px-4 py-2.5 bg-blue-500/10 text-blue-400 rounded-xl border border-blue-500/20 hover:bg-blue-500/20 transition text-sm font-medium flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            SRS CBOM
+        </a>
+        <a href="/api/cyclonedx/{{ endpoint }}?download=true"
+            class="px-4 py-2.5 bg-violet-500/10 text-violet-400 rounded-xl border border-violet-500/20 hover:bg-violet-500/20 transition text-sm font-medium flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            CycloneDX 1.7
+        </a>
+        {% if scan_id %}
+        <a href="/api/report/{{ scan_id }}"
+            class="px-4 py-2.5 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20 hover:bg-emerald-500/20 transition text-sm font-medium flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Download Report
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- Dashboard Summary -->
+    <div class="section-card">
+        <div class="p-7 space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-8 items-start">
+                <div class="space-y-6">
+                    {% for dim in score_dimensions %}
+                    <div class="flex flex-col items-center text-center">
+                        <div class="readiness-ring"
+                            style="--score: {{ dim.value }}; --ring-gradient: {% if dim.band == 'safe' %}conic-gradient(#34d399, #22d3ee, #3b82f6){% elif dim.band == 'safe-light' %}conic-gradient(#6ee7b7, #99f6e4, #34d399){% elif dim.band == 'transitional' %}conic-gradient(#fbbf24, #fb923c, #f59e0b){% elif dim.band == 'deprecated' %}conic-gradient(#fde047, #f59e0b, #ea580c){% else %}conic-gradient(#fb7185, #ef4444, #b91c1c){% endif %};">
+                            <div class="readiness-ring-inner">
+                                <div class="text-3xl font-bold text-white">{{ dim.value | round(0) }}</div>
+                                <div class="text-[11px] uppercase tracking-[0.25em] text-gray-500 mt-1">/ 100</div>
+                            </div>
+                        </div>
+                        <div class="mt-4 text-sm font-semibold text-gray-200 flex items-center gap-2">
+                            <span>{{ dim.label }}</span>
+                            <span class="info-dot" title="{{ dim.tooltip }}">i</span>
+                        </div>
+                        <div class="mt-1 text-xs text-gray-500">{{ dim.formula }}</div>
+                        {% if dim.label == 'Authentication Readiness' %}
+                        <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+                            <span
+                                class="tag {% if authentication_is_provisional %}tag-transitional{% else %}tag-safe{% endif %}">{{
+                                auth_evidence }}</span>
+                            {% if chain_summary.trust_failures %}
+                            <span class="tag tag-unsafe">Trust Checked</span>
+                            {% elif auth_evidence != 'Leaf Only' %}
+                            <span class="tag tag-safe">Chain-Aware</span>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+
+                    <div
+                        class="rounded-3xl border border-cyan-500/15 bg-cyan-500/[0.05] p-4 text-sm text-cyan-100/85 space-y-3">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="font-semibold text-white">Why authentication lags</div>
+                            <span
+                                class="tag {% if authentication_is_provisional %}tag-transitional{% else %}tag-safe{% endif %}">{{
+                                auth_evidence }}</span>
+                        </div>
+                        <p>PQC signatures are much larger than classical signatures, and certificate chains multiply
+                            that cost across the handshake. That is why Internet-scale PKI is lagging key exchange.</p>
+                        <p class="text-cyan-100/75">Deployment reality: hybrid key exchange is tractable today; browser,
+                            CA, CDN, HSM, and transparency ecosystems are still catching up on signatures.</p>
+                        <div class="flex flex-wrap gap-3 text-xs">
+                            <a href="https://blog.cloudflare.com/pq-2025/" target="_blank" rel="noopener noreferrer"
+                                class="text-cyan-300 hover:text-cyan-200">Cloudflare PQ 2025</a>
+                            <a href="https://csrc.nist.gov/pubs/fips/204/final" target="_blank"
+                                rel="noopener noreferrer" class="text-cyan-300 hover:text-cyan-200">NIST FIPS 204</a>
+                            <a href="https://csrc.nist.gov/pubs/ir/8547/ipd" target="_blank" rel="noopener noreferrer"
+                                class="text-cyan-300 hover:text-cyan-200">NIST IR 8547</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-6">
+                    <div
+                        class="rounded-3xl border border-white/[0.06] bg-white/[0.02] p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                        <div>
+                            <div class="text-xs uppercase tracking-[0.25em] text-gray-500">PQC Transition Posture</div>
+                            <div class="mt-2 flex items-center gap-3">
+                                <div class="grade-badge {{ grade_class }}">{{ grade }}</div>
+                                <div>
+                                    <div class="text-lg font-bold text-white">{{ posture_label }}</div>
+                                    <div class="text-sm text-gray-500">Weighted readiness score: {{ score }}/100</div>
+                                    <div class="text-xs text-gray-500 mt-1">{{ posture_reason }}</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-sm text-gray-500">
+                            <div>Base CBOM score: {{ base_score }}/100</div>
+                            <div class="mt-1">Authentication evidence: {{ auth_evidence }}</div>
+                            {% if prev_scan %}
+                            <div
+                                class="diff-mode-elem hidden {% if score > prev_scan.pqc_readiness_score %}text-emerald-400{% elif score < prev_scan.pqc_readiness_score %}text-red-400{% else %}text-gray-500{% endif %}">
+                                Delta vs previous: {{ (score - prev_scan.pqc_readiness_score)|round(1) }}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {% for bar in parameter_scores %}
+                        <div class="rounded-2xl border border-white/[0.05] bg-white/[0.02] p-4">
+                            <div class="flex justify-between items-center gap-3 mb-3">
+                                <div class="text-sm font-medium text-gray-300 flex items-center gap-2">
+                                    <span>{{ bar.label }}</span>
+                                    <span class="info-dot" title="{{ bar.tooltip }}">i</span>
+                                </div>
+                                <span class="font-mono text-gray-500">{{ bar.value }}%</span>
+                            </div>
+                            <div class="w-full bg-gray-800 rounded-full h-3 overflow-hidden">
+                                <div class="chart-bar {{ bar.color_class }}" style="width: {{ bar.value }}%"></div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="rounded-3xl border border-white/[0.06] bg-white/[0.02] overflow-hidden">
+                        <div class="px-5 pt-5 pb-3 flex items-center justify-between gap-3">
+                            <div>
+                                <div class="text-sm font-bold text-white">PQC Scoring Model</div>
+                                <div class="text-xs text-gray-500 mt-1">Why the readiness score looks the way it does.
+                                </div>
+                            </div>
+                            <div class="flex gap-2">
+                                <button type="button" class="score-tab-btn active"
+                                    onclick="showScoreTab('calc', this)">Calculation</button>
+                                <button type="button" class="score-tab-btn"
+                                    onclick="showScoreTab('grading', this)">Grading</button>
+                            </div>
+                        </div>
+                        <div id="score-tab-calc" class="score-tab-panel px-5 pb-5">
+                            <div class="space-y-3 text-sm text-gray-400">
+                                <p>Two readiness axes are shown because post-quantum posture is not one-dimensional. A
+                                    service can be strong on confidentiality while still relying on classical
+                                    authentication and PKI.</p>
+                                <ul class="space-y-2">
+                                    <li><span class="text-white font-medium">Confidentiality Readiness</span>: weighted
+                                        toward key exchange because that is the primary control against
+                                        harvest-now-decrypt-later attacks.</li>
+                                    <li><span class="text-white font-medium">Authentication Readiness</span>: scored
+                                        from leaf signature and public key, and upgraded to chain-aware scoring when
+                                        deep-analysis evidence exists.</li>
+                                    <li><span class="text-white font-medium">Evidence Scope</span>: the page
+                                        distinguishes <span class="text-white">Leaf Only</span> from chain-aware
+                                        authentication so provisional scores are clearly marked.</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div id="score-tab-grading" class="score-tab-panel hidden px-5 pb-5">
+                            <div class="space-y-3 text-sm text-gray-400">
+                                <ul class="space-y-2">
+                                    {% for line in grading_logic %}
+                                    <li>{{ line }}</li>
+                                    {% endfor %}
+                                </ul>
+                                <p>The intent is to show a fairer outcome than a flat average. Strong confidentiality
+                                    can be recognized without hiding weak authentication, and vice versa.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 xl:grid-cols-[1.1fr_0.9fr] gap-4">
+                <div class="rounded-3xl border border-white/[0.06] bg-white/[0.02] p-5">
+                    <div class="text-sm font-bold text-white">Key Findings</div>
+                    <div class="text-xs text-gray-500 mt-1">What matters most on this endpoint right now.</div>
+                    <div class="mt-4 space-y-3">
+                        {% for finding in key_findings %}
+                        <div class="rounded-2xl border border-white/[0.05] bg-black/20 p-4">
+                            <div class="flex items-center gap-3">
+                                <span class="text-[11px] uppercase tracking-[0.25em] text-gray-500">{{ finding.domain
+                                    }}</span>
+                                <span class="text-sm font-semibold text-white">{{ finding.headline }}</span>
+                            </div>
+                            <p class="mt-2 text-sm text-gray-400">{{ finding.detail }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="rounded-3xl border border-white/[0.06] bg-white/[0.02] p-5">
+                    <div class="text-sm font-bold text-white">Recommended Next Actions</div>
+                    <div class="text-xs text-gray-500 mt-1">Short remediation tracks grouped by domain.</div>
+                    <div class="mt-4 space-y-4">
+                        <div>
+                            <div class="text-xs uppercase tracking-[0.25em] text-emerald-300/70 mb-2">PQC</div>
+                            <ul class="space-y-2 text-sm text-gray-400">
+                                {% for item in action_tracks.pqc %}
+                                <li>{{ item }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        <div>
+                            <div class="text-xs uppercase tracking-[0.25em] text-amber-300/70 mb-2">Operational</div>
+                            <ul class="space-y-2 text-sm text-gray-400">
+                                {% for item in action_tracks.operational %}
+                                <li>{{ item }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        <div>
+                            <div class="text-xs uppercase tracking-[0.25em] text-cyan-300/70 mb-2">Compatibility</div>
+                            <ul class="space-y-2 text-sm text-gray-400">
+                                {% for item in action_tracks.compatibility %}
+                                <li>{{ item }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="border-t border-white/[0.04] pt-6">
+                <div class="mb-4">
+                    <div class="text-sm font-bold text-white">Operational & Reach Summary</div>
+                    <div class="text-xs text-gray-500 mt-1">Separate operational TLS issues from client compatibility so
+                        neither gets mistaken for PQC posture.</div>
+                </div>
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                    <div class="rounded-3xl border border-amber-500/15 bg-amber-500/[0.05] p-5 space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <div class="text-xs uppercase tracking-[0.25em] text-amber-300/70">Operational TLS Risk
+                                </div>
+                                <div class="mt-2 text-2xl font-bold text-white">{{ operational_summary.severity }}</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-3xl font-bold text-amber-300">{{ operational_summary.issue_count }}
+                                </div>
+                                <div class="text-xs text-amber-200/60">findings</div>
+                            </div>
+                        </div>
+                        <p class="text-sm text-amber-100/80">{{ operational_summary.summary }}</p>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="rounded-2xl bg-black/20 border border-white/5 p-3">
+                                <div class="text-[11px] uppercase tracking-[0.2em] text-amber-100/50">Vulns</div>
+                                <div class="mt-2 text-xl font-semibold text-white">{{
+                                    operational_summary.vulnerability_count }}</div>
+                            </div>
+                            <div class="rounded-2xl bg-black/20 border border-white/5 p-3">
+                                <div class="text-[11px] uppercase tracking-[0.2em] text-amber-100/50">Cert</div>
+                                <div class="mt-2 text-xl font-semibold text-white">{{
+                                    operational_summary.cert_issue_count }}</div>
+                            </div>
+                            <div class="rounded-2xl bg-black/20 border border-white/5 p-3">
+                                <div class="text-[11px] uppercase tracking-[0.2em] text-amber-100/50">Headers</div>
+                                <div class="mt-2 text-xl font-semibold text-white">{{
+                                    operational_summary.header_issue_count }}</div>
+                            </div>
+                        </div>
+                        <div class="text-xs text-amber-100/65">This domain covers exploitability, trust-chain health,
+                            expiry pressure, and browser-facing header posture.</div>
+                    </div>
+
+                    <div class="rounded-3xl border border-cyan-500/15 bg-cyan-500/[0.05] p-5 space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <div class="text-xs uppercase tracking-[0.25em] text-cyan-300/70">Compatibility</div>
+                                <div class="mt-2 text-2xl font-bold text-white">{{ compatibility_summary.posture }}
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-3xl font-bold text-cyan-300">{% if compatibility_summary.total %}{{
+                                    compatibility_summary.score | round(0) }}<span
+                                        class="text-lg text-cyan-200/70">/100</span>{% else %}N/A{% endif %}</div>
+                                <div class="text-xs text-cyan-200/60">{% if compatibility_summary.total %}compatibility
+                                    reach{% else %}pending{% endif %}</div>
+                            </div>
+                        </div>
+                        <p class="text-sm text-cyan-100/80">{{ compatibility_summary.summary }}</p>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="rounded-2xl bg-black/20 border border-white/5 p-3">
+                                <div class="text-[11px] uppercase tracking-[0.2em] text-cyan-100/50">Broad</div>
+                                <div class="mt-2 text-xl font-semibold text-white">{{ compatibility_summary.counts.broad
+                                    }}</div>
+                            </div>
+                            <div class="rounded-2xl bg-black/20 border border-white/5 p-3">
+                                <div class="text-[11px] uppercase tracking-[0.2em] text-cyan-100/50">Moderate</div>
+                                <div class="mt-2 text-xl font-semibold text-white">{{
+                                    compatibility_summary.counts.moderate }}</div>
+                            </div>
+                            <div class="rounded-2xl bg-black/20 border border-white/5 p-3">
+                                <div class="text-[11px] uppercase tracking-[0.2em] text-cyan-100/50">Limited</div>
+                                <div class="mt-2 text-xl font-semibold text-white">{{
+                                    compatibility_summary.counts.limited }}</div>
+                            </div>
+                        </div>
+                        <div class="text-xs text-cyan-100/65">This domain is about client reach and negotiation
+                            behavior, not cryptographic readiness.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Certificate Section -->
+    {% if certificates %}
+    <div class="section-card">
+        <div class="section-header px-6 py-4 flex items-center gap-3" onclick="toggleSection(this)">
+            <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+            <h3 class="font-bold text-white flex-1">Identity & Certificate
+            </h3>
+            <span class="toggle-icon open text-gray-500">&#9654;</span>
+        </div>
+        <div class="section-body px-6 pb-5 space-y-6">
+            <div class="grid grid-cols-1 xl:grid-cols-[1.1fr_0.9fr] gap-6">
+                <div class="space-y-6">
+                    <div>
+                        <div class="flex items-center gap-3 mb-3">
+                            <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider">Leaf Certificate
+                            </h4>
+                            <span
+                                class="tag {% if authentication_is_provisional %}tag-transitional{% else %}tag-safe{% endif %}">{{
+                                auth_evidence }}</span>
+                        </div>
+                        <table class="stat-table">
+                            <tr>
+                                <td>Subject</td>
+                                <td>{{ chain_certificates[0].subject or certificates[0].subject_name or
+                                    certificates[0].name }}</td>
+                            </tr>
+                            <tr>
+                                <td>Issuer</td>
+                                <td>{{ chain_certificates[0].issuer or certificates[0].issuer_name }}</td>
+                            </tr>
+                            <tr>
+                                <td>Serial Number</td>
+                                <td>{{ chain_certificates[0].serial_number or certificates[0].serial_number or 'N/A' }}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Fingerprint (SHA-256)</td>
+                                <td class="text-xs">{{ chain_certificates[0].fingerprint_sha256 or
+                                    certificates[0].fingerprint_sha256 or 'N/A' }}</td>
+                            </tr>
+                            <tr>
+                                <td>Valid From</td>
+                                <td>{{ chain_certificates[0].not_before or certificates[0].not_valid_before or 'N/A' }}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Valid Until</td>
+                                <td>{{ chain_certificates[0].not_after or certificates[0].not_valid_after or 'N/A' }}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Signature Algorithm</td>
+                                <td>{{ chain_certificates[0].signature_algorithm or
+                                    certificates[0].signature_algorithm_reference }} <span
+                                        class="tag tag-{{ sig_cat_class }}">{{ sig_cat }}</span>{% if sig_break_year %}
+                                    <span class="text-xs text-gray-600">(break {{ sig_break_year }})</span>{% endif %}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Public Key Algorithm</td>
+                                <td>{{ chain_certificates[0].public_key_algorithm or
+                                    certificates[0].subject_public_key_reference or 'N/A' }}</td>
+                            </tr>
+                            {% if cert_key_size %}
+                            <tr>
+                                <td>Key Size</td>
+                                <td>{{ cert_key_size }}</td>
+                            </tr>
+                            {% endif %}
+                            <tr>
+                                <td>Format</td>
+                                <td>{{ certificates[0].certificate_format or 'X.509' }}</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    {% if chain_certificates|length > 1 %}
+                    <div>
+                        <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">Transmitted Chain
+                        </h4>
+                        <div class="space-y-3">
+                            {% for cert in chain_certificates %}
+                            <div class="rounded-2xl border border-white/[0.05] bg-white/[0.02] p-4">
+                                <div class="flex items-center justify-between gap-3">
+                                    <div class="text-sm font-semibold text-white">
+                                        {% if cert.is_leaf %}Leaf Certificate{% else %}Intermediate #{{ loop.index0 }}{%
+                                        endif %}
+                                    </div>
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        {% if cert.signature_category %}
+                                        <span class="tag tag-{{ cert.signature_category | lower }}">{{
+                                            cert.signature_category }}</span>
+                                        {% endif %}
+                                        {% if cert.public_key_category %}
+                                        <span class="tag tag-{{ cert.public_key_category | lower }}">{{
+                                            cert.public_key_category }} Key</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                                    <div>
+                                        <div class="text-xs uppercase tracking-[0.2em] text-gray-500">Subject</div>
+                                        <div class="text-gray-300 mt-1 break-words">{{ cert.subject or cert.chain_label
+                                            or 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <div class="text-xs uppercase tracking-[0.2em] text-gray-500">Issuer / Chain
+                                        </div>
+                                        <div class="text-gray-300 mt-1 break-words">{{ cert.issuer or cert.chain_label
+                                            or 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <div class="text-xs uppercase tracking-[0.2em] text-gray-500">Signature</div>
+                                        <div class="text-gray-300 mt-1 break-words">{{ cert.signature_algorithm or 'Not
+                                            normalized from current evidence' }}</div>
+                                    </div>
+                                    <div>
+                                        <div class="text-xs uppercase tracking-[0.2em] text-gray-500">Validity</div>
+                                        <div class="text-gray-300 mt-1 break-words">{{ cert.not_before or 'N/A' }} → {{
+                                            cert.not_after or 'N/A' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="space-y-6">
+                    <div class="rounded-3xl border border-white/[0.06] bg-white/[0.02] p-5">
+                        <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">Trust & Expiry
+                        </h4>
+                        <table class="stat-table">
+                            <tr>
+                                <td>Authentication Evidence</td>
+                                <td>{{ auth_evidence }}</td>
+                            </tr>
+                            <tr>
+                                <td>Chain Complete</td>
+                                <td>
+                                    {% if chain_summary.chain_complete is none %}
+                                    <span class="tag tag-unknown">Unknown</span>
+                                    {% elif chain_summary.chain_complete %}
+                                    <span class="tag tag-safe">Yes</span>
+                                    {% else %}
+                                    <span class="tag tag-unsafe">No</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Trust Status</td>
+                                <td>{{ chain_summary.trust_status or 'Not evaluated from current evidence' }}</td>
+                            </tr>
+                            <tr>
+                                <td>Trust Failures</td>
+                                <td>{{ chain_summary.trust_failures or 0 }}</td>
+                            </tr>
+                            <tr>
+                                <td>Earliest Expiry</td>
+                                <td>{{ chain_summary.earliest_expiry or chain_certificates[0].not_after or 'N/A' }}</td>
+                            </tr>
+                            <tr>
+                                <td>Worst Available Signature</td>
+                                <td>{{ chain_summary.worst_signature_category or 'Unknown' }}</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div
+                        class="rounded-3xl border border-white/[0.06] bg-white/[0.02] p-5 space-y-3 text-sm text-gray-400">
+                        <div class="text-sm font-bold text-white">Deployment Reality</div>
+                        <p>PQC key exchange is deployable at Internet scale today. PQC signatures remain constrained by
+                            handshake size, certificate chains, transparency logging, CA readiness, and hardware
+                            validation timelines.</p>
+                        <p>This is why a service can be strong on confidentiality while still being <span
+                                class="text-white">PKI-transitional</span> on authentication.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Configuration Section -->
+    <div class="section-card">
+        <div class="section-header px-6 py-4 flex items-center gap-3" onclick="toggleSection(this)">
+            <svg class="w-5 h-5 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <h3 class="font-bold text-white flex-1">PQC Configuration & Crypto Posture</h3>
+            <span class="toggle-icon open text-gray-500">&#9654;</span>
+        </div>
+        <div class="section-body px-6 pb-5 space-y-6">
+            <!-- Protocols -->
+            <div>
+                <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">Protocols</h4>
+                <table class="stat-table">
+                    {% for p in protocols %}
+                    <tr>
+                        <td>{{ p.version or p.name }}</td>
+                        <td>
+                            <span class="tag tag-safe">Active</span>
+                            {% if p.pqc_supported %}<span class="tag tag-safe ml-1">PQC</span>{% endif %}
+                            {% if p.oid %}<span class="text-xs text-gray-600 ml-2">OID: {{ p.oid }}</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+
+            <!-- Cipher Suites -->
+            {% if protocols and protocols[0].cipher_suites %}
+            <div>
+                <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">Cipher Suites</h4>
+                <table class="stat-table">
+                    {% for c in protocols[0].cipher_suites %}
+                    <tr>
+                        <td>{{ c }}</td>
+                        <td><span class="tag tag-safe">Active</span></td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+            {% endif %}
+
+            <!-- Key Exchange -->
+            <div>
+                <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">Key Exchange</h4>
+                <table class="stat-table">
+                    <tr>
+                        <td>Negotiated Group</td>
+                        <td>{{ negotiated_group }}</td>
+                    </tr>
+                    {% for k in keys %}
+                    <tr>
+                        <td>PQC Hybrid</td>
+                        <td>{% if k.pqc_hybrid %}<span class="tag tag-safe">Yes</span>{% else %}<span
+                                class="tag tag-unsafe">No</span>{% endif %}</td>
+                    </tr>
+                    {% if k.pqc_algorithms %}<tr>
+                        <td>PQC Algorithms</td>
+                        <td>{{ k.pqc_algorithms | join(', ') }}</td>
+                    </tr>{% endif %}
+                    <tr>
+                        <td>KEX Classification</td>
+                        <td><span class="tag tag-{{ kex_cat_class }}">{{ kex_cat }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+
+            <!-- Algorithm Inventory -->
+            {% if algorithms %}
+            <div>
+                <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">Algorithm Inventory ({{
+                    algorithms | length }})</h4>
+                <div class="overflow-x-auto">
+                    <table class="stat-table">
+                        <tr class="border-b-2 border-white/[0.08]">
+                            <td class="font-semibold text-gray-300">Algorithm</td>
+                            <td class="font-semibold text-gray-300">Primitive</td>
+                            <td class="font-semibold text-gray-300">Category</td>
+                            <td class="font-semibold text-gray-300">OID</td>
+                        </tr>
+                        {% for a in algorithms %}
+                        <tr>
+                            <td class="text-gray-200 font-mono text-xs">{{ a.name }}</td>
+                            <td><span class="text-xs bg-white/5 px-2 py-0.5 rounded text-gray-400">{{ a.primitive
+                                    }}</span></td>
+                            <td><span class="tag tag-{{ a.pqc_category | lower }}">{{ a.pqc_category }}</span>{% if
+                                a.break_year %} <span class="text-xs text-gray-600">{{ a.break_year }}</span>{% endif %}
+                            </td>
+                            <td class="text-xs text-gray-600 font-mono">{{ a.oid }}</td>
+                        </tr>
+                        {% endfor %}
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Break Year Summary -->
+            {% if break_year_summary %}
+            <div>
+                <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">Break Year Summary</h4>
+                <div class="flex flex-wrap gap-3">
+                    <div class="bg-red-500/10 border border-red-500/15 rounded-xl px-5 py-3 text-center">
+                        <div class="text-2xl font-bold text-red-400">{{ break_year_summary.get('2030', 0) }}</div>
+                        <div class="text-xs text-red-500/70">≤2030</div>
+                    </div>
+                    <div class="bg-orange-500/10 border border-orange-500/15 rounded-xl px-5 py-3 text-center">
+                        <div class="text-2xl font-bold text-orange-400">{{ break_year_summary.get('2035', 0) }}</div>
+                        <div class="text-xs text-orange-500/70">≤2035</div>
+                    </div>
+                    <div class="bg-amber-500/10 border border-amber-500/15 rounded-xl px-5 py-3 text-center">
+                        <div class="text-2xl font-bold text-amber-400">{{ break_year_summary.get('2040', 0) }}</div>
+                        <div class="text-xs text-amber-500/70">≤2040</div>
+                    </div>
+                    <div class="bg-blue-500/10 border border-blue-500/15 rounded-xl px-5 py-3 text-center">
+                        <div class="text-2xl font-bold text-blue-400">{{ break_year_summary.get('2045', 0) }}</div>
+                        <div class="text-xs text-blue-500/70">≤2045</div>
+                    </div>
+                    <div class="bg-emerald-500/10 border border-emerald-500/15 rounded-xl px-5 py-3 text-center">
+                        <div class="text-2xl font-bold text-emerald-400">{{ break_year_summary.get('safe', 0) }}</div>
+                        <div class="text-xs text-emerald-500/70">Safe</div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Dependency Graph -->
+    {% if dependencies %}
+    <div class="section-card">
+        <div class="section-header px-6 py-4 flex items-center gap-3" onclick="toggleSection(this)">
+            <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+            <h3 class="font-bold text-white flex-1">Dependency Graph</h3>
+            <span class="toggle-icon open text-gray-500">&#9654;</span>
+        </div>
+        <div class="section-body px-6 pb-5">
+            {% for dep in dependencies %}
+            <div class="mb-5">
+                <div class="font-mono text-sm text-cyan-400 mb-2">{{ dep.ref }}</div>
+                <div class="ml-4 space-y-1.5">
+                    {% for d in dep.dependsOn %}
+                    <div class="flex items-center gap-2 text-sm">
+                        <span
+                            class="w-2 h-2 rounded-full {% if 'safe' in d | lower or 'aes' in d | lower or 'gcm' in d | lower or 'sha256' in d | lower or 'sha384' in d | lower or 'tls' in d | lower %}bg-emerald-400{% elif 'mlkem' in d | lower or 'mldsa' in d | lower or 'x25519mlkem' in d | lower %}bg-emerald-500{% else %}bg-amber-400{% endif %}"></span>
+                        <code class="text-gray-400 text-xs">{{ d }}</code>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- PFS & Cryptography Details -->
+    {% if pfs_curves or pfs_dhe_groups %}
+    <div class="section-card">
+        <div class="section-header px-6 py-4 flex items-center gap-3" onclick="toggleSection(this)">
+            <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <h3 class="font-bold text-white flex-1">Forward Secrecy & Curves</h3>
+            <span class="toggle-icon open text-gray-500">&#9654;</span>
+        </div>
+        <div class="section-body px-6 pb-5 space-y-6">
+            {% if pfs_curves %}
+            <div>
+                <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-2">Supported Elliptic Curves
+                </h4>
+                <div class="flex flex-wrap gap-2">
+                    {% for c in pfs_curves %}
+                    <span class="tag tag-safe border border-blue-500/20 bg-blue-500/10 text-blue-400">{{ c }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            {% if pfs_dhe_groups %}
+            <div>
+                <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-2">DHE Groups</h4>
+                <ul class="text-sm text-gray-400 list-disc list-inside">
+                    {% for g in pfs_dhe_groups %}
+                    <li>{{ g }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Target Environment & Headers -->
+    {% if http_headers or alpn_protocols or session_resumption %}
+    <div class="section-card">
+        <div class="section-header px-6 py-4 flex items-center gap-3" onclick="toggleSection(this)">
+            <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+            </svg>
+            <h3 class="font-bold text-white flex-1">Web Posture & Session Info</h3>
+            <span class="toggle-icon open text-gray-500">&#9654;</span>
+        </div>
+        <div class="section-body px-6 pb-5 space-y-6">
+            {% if http_headers %}
+            <div>
+                <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">HTTP Security Headers</h4>
+                <table class="stat-table">
+                    {% for key, val in http_headers.items() %}
+                    <tr>
+                        <td class="whitespace-nowrap">{{ key }}</td>
+                        <td class="font-mono text-xs">{{ val }}</td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+            {% endif %}
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {% if alpn_protocols %}
+                <div>
+                    <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">ALPN Protocols</h4>
+                    <p class="text-sm text-gray-300">{{ alpn_protocols }}</p>
+                </div>
+                {% endif %}
+
+                {% if session_resumption %}
+                <div>
+                    <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">Session Resumption
+                    </h4>
+                    <table class="stat-table text-xs">
+                        {% for key, val in session_resumption.items() %}
+                        <tr>
+                            <td>{{ key | title }}</td>
+                            <td>{{ val }}</td>
+                        </tr>
+                        {% endfor %}
+                    </table>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Client Simulations -->
+    <!-- Base Vulnerabilities (from testssl) -->
+    {% if vulnerabilities %}
+    <div class="section-card">
+        <div class="section-header px-6 py-4 flex items-center gap-3" onclick="toggleSection(this)">
+            <svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <h3 class="font-bold text-white flex-1">Operational TLS Risk Findings</h3>
+            <span class="toggle-icon open text-gray-500">&#9654;</span>
+        </div>
+        <div class="section-body px-6 pb-5">
+            <table class="stat-table">
+                {% for v in vulnerabilities %}
+                <tr>
+                    <td class="font-mono">{{ v.name }}</td>
+                    <td>
+                        <span class="tag {% if v.vulnerable %}tag-unsafe{% else %}tag-safe{% endif %}">
+                            {% if v.vulnerable %}VULNERABLE{% else %}OK{% endif %}
+                        </span>
+                        {% if v.vulnerable and v.severity %}
+                        <span class="text-xs ml-2 text-red-500">({{ v.severity }})</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-xs text-gray-400">{{ v.detail }}</td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Deep Analysis Section -->
+    <div id="deep-analysis-section">
+        {% if deep_job %}
+        <div class="section-card">
+            <div class="section-header px-6 py-4 flex items-center gap-3" onclick="toggleSection(this)">
+                <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+                <h3 class="font-bold text-white flex-1">Deep Analysis</h3>
+                {% if deep_job.status == 'running' %}
+                <span class="tag tag-safe animate-pulse"
+                    style="background:rgba(59,130,246,0.15);color:#60a5fa;border-color:rgba(59,130,246,0.2)">Running...</span>
+                {% elif deep_job.status == 'complete' %}
+                <span class="tag tag-safe">Complete</span>
+                {% elif deep_job.status == 'pending' %}
+                <span class="tag tag-transitional">Queued</span>
+                {% elif deep_job.status == 'failed' %}
+                <span class="tag tag-unsafe">Failed</span>
+                {% endif %}
+                <span class="toggle-icon open text-gray-500">&#9654;</span>
+            </div>
+            <div class="section-body px-6 pb-5">
+                {% if deep_job.status == 'complete' and deep_job.result %}
+                <div class="space-y-5">
+                    {% if deep_job.result.deep_readiness_score is defined %}
+                    <div class="bg-white/[0.02] border border-white/[0.04] rounded-xl p-4 flex items-center gap-4">
+                        <div
+                            class="text-3xl font-bold {% if deep_job.result.deep_readiness_score >= 80 %}text-emerald-400{% elif deep_job.result.deep_readiness_score >= 40 %}text-amber-400{% else %}text-red-400{% endif %}">
+                            {{ deep_job.result.deep_readiness_score }}%</div>
+                        <div>
+                            <div class="text-sm text-gray-300 font-medium">Deep Readiness Score</div>
+                            <div class="text-xs text-gray-600">Based on full cipher suite enumeration</div>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if deep_job.result.testssl_ciphers %}
+                    <div>
+                        <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">All Cipher Suites
+                            ({{ deep_job.result.testssl_ciphers | length }})</h4>
+                        <div class="bg-white/[0.02] border border-white/[0.04] rounded-xl p-4 max-h-72 overflow-y-auto">
+                            <table class="stat-table">
+                                {% for c in deep_job.result.testssl_ciphers %}
+                                <tr>
+                                    <td class="text-xs font-mono">{{ c.name }}</td>
+                                    <td><span class="tag tag-{{ c.category | lower }}">{{ c.category }}</span></td>
+                                </tr>
+                                {% endfor %}
+                            </table>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if deep_job.result.vulnerabilities %}
+                    <div>
+                        <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">Vulnerability
+                            Checks</h4>
+                        <table class="stat-table">
+                            {% for v in deep_job.result.vulnerabilities %}
+                            <tr>
+                                <td>{{ v.name }}</td>
+                                <td><span
+                                        class="tag {% if v.status == 'not vulnerable' %}tag-safe{% elif v.status == 'vulnerable' %}tag-unsafe{% else %}tag-unknown{% endif %}">{{
+                                        v.status }}</span></td>
+                            </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                    {% endif %}
+                </div>
+                {% elif deep_job.status == 'pending' %}
+                <div class="flex items-center gap-3 py-4">
+                    <div class="w-5 h-5 border-2 border-amber-500/50 border-t-amber-400 rounded-full animate-spin">
+                    </div>
+                    <p class="text-sm text-gray-400">Waiting in queue...</p>
+                </div>
+                {% elif deep_job.status == 'running' %}
+                <div class="flex items-center gap-3 py-4">
+                    <div class="w-5 h-5 border-2 border-blue-500/50 border-t-blue-400 rounded-full animate-spin"></div>
+                    <p class="text-sm text-gray-400">Deep analysis in progress — testssl cipher enumeration + cert chain
+                        analysis...</p>
+                </div>
+                {% elif deep_job.status == 'failed' %}
+                <div class="bg-red-500/10 border border-red-500/15 rounded-xl p-4">
+                    <p class="text-sm text-red-400">Error: {{ deep_job.error_message or 'Unknown error' }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% elif can_deep_analyze %}
+        <div class="section-card">
+            <div class="section-header px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                    </svg>
+                    <h3 class="font-bold text-white">Deep Analysis</h3>
+                </div>
+                <button id="deep-analyze-btn" onclick="startDeepAnalysis('{{ endpoint }}', '{{ scan_id }}')"
+                    class="text-xs px-4 py-2 bg-amber-500/10 text-amber-400 rounded-lg border border-amber-500/20 hover:bg-amber-500/20 transition font-semibold flex items-center gap-2">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                    Run Deep Analysis
+                </button>
+            </div>
+        </div>
+        {% elif can_scan and deep_analysis_reason %}
+        <div class="section-card">
+            <div class="section-header px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 16h-1v-4h-1m1-4h.01M12 20h.01M4.93 19h14.14c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.2 16c-.77 1.33.19 3 1.73 3z" />
+                    </svg>
+                    <h3 class="font-bold text-white">Deep Analysis</h3>
+                </div>
+                <span class="text-xs text-gray-500">{{ deep_analysis_reason }}</span>
+            </div>
+        </div>
+        {% endif %}
+
+        {% set display_simulations = {} %}
+        {% if client_job and client_job.status == 'complete' and client_job.result and
+        client_job.result.client_simulations %}
+        {% set display_simulations = client_job.result.client_simulations %}
+        {% elif client_simulations %}
+        {% set display_simulations = client_simulations %}
+        {% endif %}
+
+        {% if client_job or display_simulations %}
+        <div class="section-card">
+            <div class="section-header px-6 py-4 flex items-center gap-3" onclick="toggleSection(this)">
+                <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 17v-6a3 3 0 016 0v6m-9 0h12M7 17a2 2 0 100 4m10-4a2 2 0 110 4" />
+                </svg>
+                <h3 class="font-bold text-white flex-1">Compatibility Reach</h3>
+                {% if client_job and client_job.status == 'running' %}
+                <span class="tag tag-safe"
+                    style="background:rgba(59,130,246,0.15);color:#60a5fa;border-color:rgba(59,130,246,0.2)">Running...</span>
+                {% elif client_job and client_job.status == 'complete' %}
+                <span class="tag tag-safe">Complete</span>
+                {% elif client_job and client_job.status == 'pending' %}
+                <span class="tag tag-transitional">Queued</span>
+                {% elif client_job and client_job.status == 'failed' %}
+                <span class="tag tag-unsafe">Failed</span>
+                {% elif display_simulations %}
+                <span class="tag tag-transitional">Stored Data</span>
+                {% endif %}
+                <span class="toggle-icon open text-gray-500">&#9654;</span>
+            </div>
+            <div class="section-body px-6 pb-5">
+                {% if display_simulations %}
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {% for client, result in display_simulations.items() %}
+                    {% set sim = result | lower %}
+                    {% set sim_class = 'safe' %}
+                    {% set sim_label = 'Strong' %}
+                    {% if 'no connection' in sim %}
+                    {% set sim_class = 'unsafe' %}
+                    {% set sim_label = 'No Connection' %}
+                    {% elif 'tlsv1.3' in sim and ('mlkem' in sim or 'kyber' in sim or 'sntrup' in sim) %}
+                    {% set sim_class = 'safe' %}
+                    {% set sim_label = 'Hybrid / Strong' %}
+                    {% elif 'tlsv1.3' in sim %}
+                    {% set sim_class = 'transitional' %}
+                    {% set sim_label = 'Modern TLS' %}
+                    {% elif 'tlsv1.2' in sim %}
+                    {% set sim_class = 'deprecated' %}
+                    {% set sim_label = 'Legacy TLS' %}
+                    {% else %}
+                    {% set sim_class = 'unknown' %}
+                    {% set sim_label = 'Unclassified' %}
+                    {% endif %}
+                    <div
+                        class="bg-white/[0.02] border border-white/[0.04] p-3 rounded-lg flex flex-col justify-between h-full">
+                        <span class="text-xs font-semibold text-gray-400 mb-1">{{ client }}</span>
+                        {% if 'No connection' in result %}
+                        <span class="text-xs text-red-400">No Connection</span>
+                        {% else %}
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="tag tag-{{ sim_class }}">{{ sim_label }}</span>
+                        </div>
+                        <span
+                            class="text-xs {% if sim_class == 'safe' %}text-emerald-400{% elif sim_class in ('transitional', 'deprecated') %}text-amber-400{% else %}text-gray-300{% endif %} font-mono break-words">{{
+                            result }}</span>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% elif client_job and client_job.status == 'pending' %}
+                <div class="flex items-center gap-3 py-4">
+                    <div class="w-5 h-5 border-2 border-amber-500/50 border-t-amber-400 rounded-full animate-spin">
+                    </div>
+                    <p class="text-sm text-gray-400">Waiting in queue...</p>
+                </div>
+                {% elif client_job and client_job.status == 'running' %}
+                <div class="flex items-center gap-3 py-4">
+                    <div class="w-5 h-5 border-2 border-blue-500/50 border-t-blue-400 rounded-full animate-spin"></div>
+                    <p class="text-sm text-gray-400">Running client compatibility simulations...</p>
+                </div>
+                {% elif client_job and client_job.status == 'failed' %}
+                <div class="bg-red-500/10 border border-red-500/15 rounded-xl p-4">
+                    <p class="text-sm text-red-400">Error: {{ client_job.error_message or 'Unknown error' }}</p>
+                </div>
+                {% else %}
+                <div class="text-sm text-gray-500">No client simulation data recorded.</div>
+                {% endif %}
+            </div>
+        </div>
+        {% elif can_deep_analyze %}
+        <div class="section-card">
+            <div class="section-header px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 17v-6a3 3 0 016 0v6m-9 0h12M7 17a2 2 0 100 4m10-4a2 2 0 110 4" />
+                    </svg>
+                    <h3 class="font-bold text-white">Client Simulation</h3>
+                </div>
+                <button id="client-sim-btn" onclick="startClientSimulation('{{ endpoint }}', '{{ scan_id }}')"
+                    class="text-xs px-4 py-2 bg-cyan-500/10 text-cyan-400 rounded-lg border border-cyan-500/20 hover:bg-cyan-500/20 transition font-semibold flex items-center gap-2">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                    Run Client Simulation
+                </button>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if deep_job and deep_job.status == 'complete' and deep_job.result and
+        deep_job.result.testssl_grouped_findings %}
+        <div class="section-card">
+            <div class="section-header px-6 py-4 flex items-center gap-3" onclick="toggleSection(this)">
+                <svg class="w-5 h-5 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 12h6m-6 4h6m-7 4h8a2 2 0 002-2V6a2 2 0 00-2-2H8a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <h3 class="font-bold text-white flex-1">Additional testssl Findings</h3>
+                <span class="toggle-icon open text-gray-500">&#9654;</span>
+            </div>
+            <div class="section-body px-6 pb-5 space-y-6">
+                {% for group, items in deep_job.result.testssl_grouped_findings.items() %}
+                {% if group not in ('protocols', 'cipher_enumeration', 'forward_secrecy', 'http_and_alpn',
+                'client_simulation', 'vulnerabilities') %}
+                <div>
+                    <h4 class="font-semibold text-xs text-gray-500 uppercase tracking-wider mb-3">{{ group |
+                        replace('_', ' ') }}</h4>
+                    <div class="bg-white/[0.02] border border-white/[0.04] rounded-xl p-4 max-h-72 overflow-y-auto">
+                        <table class="stat-table">
+                            {% for item in items %}
+                            <tr>
+                                <td class="font-mono text-xs text-gray-300">{{ item.id }}</td>
+                                <td>
+                                    <span
+                                        class="tag {% if item.severity in ('CRITICAL', 'HIGH') %}tag-unsafe{% elif item.severity in ('MEDIUM', 'LOW') %}tag-transitional{% else %}tag-unknown{% endif %}">
+                                        {{ item.severity }}
+                                    </span>
+                                </td>
+                                <td class="text-xs text-gray-400">{{ item.finding }}</td>
+                            </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<style>
+    .readiness-ring {
+        --size: 170px;
+        width: var(--size);
+        height: var(--size);
+        border-radius: 9999px;
+        background:
+            radial-gradient(circle at center, rgba(12, 14, 24, 1) 58%, transparent 59%),
+            conic-gradient(from 180deg, rgba(255, 255, 255, 0.06) 0deg, rgba(255, 255, 255, 0.06) calc((100 - var(--score)) * 3.6deg), transparent calc((100 - var(--score)) * 3.6deg)),
+            var(--ring-gradient);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: inset 0 0 30px rgba(255, 255, 255, 0.04), 0 20px 40px rgba(0, 0, 0, 0.18);
+    }
+
+    .readiness-ring-inner {
+        width: 118px;
+        height: 118px;
+        border-radius: 9999px;
+        background: linear-gradient(180deg, rgba(20, 24, 36, 0.96), rgba(10, 12, 20, 0.98));
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .info-dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 9999px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.04);
+        color: #94a3b8;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 14px;
+        text-align: center;
+        cursor: help;
+        flex-shrink: 0;
+    }
+
+    .score-tab-btn {
+        font-size: 12px;
+        padding: 8px 12px;
+        border-radius: 9999px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: #94a3b8;
+        background: rgba(255, 255, 255, 0.03);
+        transition: all 0.2s ease;
+    }
+
+    .score-tab-btn.active {
+        background: rgba(16, 185, 129, 0.12);
+        border-color: rgba(16, 185, 129, 0.25);
+        color: #d1fae5;
+    }
+
+    @media print {
+        :root {
+            --print-bg: white;
+            --print-text: black;
+        }
+
+        @page {
+            size: auto;
+            margin: 10mm;
+        }
+
+        .no-print {
+            display: none !important;
+        }
+
+        html,
+        body,
+        main {
+            background: #fff !important;
+            color: #000 !important;
+            height: auto !important;
+            min-height: auto !important;
+            overflow: visible !important;
+            position: relative !important;
+        }
+
+        /* Override specific Tailwind layout utilities */
+        .max-w-7xl,
+        .mx-auto,
+        .px-4,
+        .sm\:px-6,
+        .lg\:px-8 {
+            max-width: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        .bg-gray-900 {
+            background: white !important;
+        }
+
+        .text-white {
+            color: black !important;
+        }
+
+        .section-card {
+            border: 1px solid #ddd !important;
+            background: white !important;
+            page-break-inside: avoid;
+        }
+
+        * {
+            color: black !important;
+        }
+    }
+</style>
+<script>
+    function toggleSection(header) {
+        const body = header.nextElementSibling;
+        const icon = header.querySelector('.toggle-icon');
+        body.classList.toggle('collapsed');
+        icon.classList.toggle('open');
+    }
+
+    function startDeepAnalysis(endpoint, scanId) {
+        const btn = document.getElementById('deep-analyze-btn');
+        if (btn) { btn.textContent = 'Queuing...'; btn.disabled = true; }
+        const formData = new FormData();
+        formData.append('job_type', 'deep');
+        fetch('/api/scan/' + scanId + '/deep-analyze', { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(d => {
+                if (d.error) throw new Error(d.error);
+                showToast('Deep analysis queued for ' + endpoint);
+                // Start polling
+                pollDeepStatus(scanId, 'deep');
+            })
+            .catch(e => showToast('Failed to queue deep analysis', null, true));
+    }
+
+    function startClientSimulation(endpoint, scanId) {
+        const btn = document.getElementById('client-sim-btn');
+        if (btn) { btn.textContent = 'Queuing...'; btn.disabled = true; }
+        const formData = new FormData();
+        formData.append('job_type', 'client_simulation');
+        fetch('/api/scan/' + scanId + '/deep-analyze', { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(d => {
+                if (d.error) throw new Error(d.error);
+                showToast('Client simulation queued for ' + endpoint);
+                pollDeepStatus(scanId, 'client_simulation');
+            })
+            .catch(e => showToast('Failed to queue client simulation', null, true));
+    }
+
+    // Poll deep analysis status every 5 seconds
+    function pollDeepStatus(sid, jobType = 'deep') {
+        if (!sid) return;
+        setInterval(() => {
+            fetch(`/api/scan/${sid}/deep-status?job_type=${encodeURIComponent(jobType)}`)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'complete' || data.status === 'failed') {
+                        window.location.reload();
+                    }
+                })
+        }, 5000);
+    }
+
+    let diffMode = false;
+    function toggleDiffMode() {
+        diffMode = !diffMode;
+        const btn = document.getElementById('diff-toggle-btn');
+        if (diffMode) {
+            btn.classList.add('bg-violet-500/30', 'border-violet-400', 'text-white');
+            btn.classList.remove('text-violet-400');
+            document.querySelectorAll('.diff-mode-elem').forEach(el => el.classList.remove('hidden'));
+        } else {
+            btn.classList.remove('bg-violet-500/30', 'border-violet-400', 'text-white');
+            btn.classList.add('text-violet-400');
+            document.querySelectorAll('.diff-mode-elem').forEach(el => el.classList.add('hidden'));
+        }
+    }
+
+    function showScoreTab(tabId, btnEl) {
+        document.querySelectorAll('.score-tab-panel').forEach(panel => panel.classList.add('hidden'));
+        document.querySelectorAll('.score-tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(`score-tab-${tabId}`).classList.remove('hidden');
+        if (btnEl) btnEl.classList.add('active');
+    }
+
+    // Auto-poll if deep analysis is pending/running
+    {% if deep_job and deep_job.status in ('pending', 'running') and scan_id %}
+    pollDeepStatus('{{ scan_id }}', 'deep');
+    {% endif %}
+    {% if client_job and client_job.status in ('pending', 'running') and scan_id %}
+    pollDeepStatus('{{ scan_id }}', 'client_simulation');
+    {% endif %}
+</script>
+{% endblock %}
